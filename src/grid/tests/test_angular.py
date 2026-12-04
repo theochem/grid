@@ -31,6 +31,7 @@ from numpy.testing import (
 
 from grid.angular import (
     AHRENS_BEYLKIN_DEGREES,
+    ICOSAHEDRAL_DEGREES,
     LEBEDEV_CACHE,
     LEBEDEV_DEGREES,
     LEBEDEV_NPOINTS,
@@ -128,7 +129,9 @@ class TestLebedev(TestCase):
 
 
 @pytest.mark.parametrize("degree", [5, 10, 100])
-@pytest.mark.parametrize("method", ["lebedev", "spherical", "maxdet", "ahrens_beylkin"])
+@pytest.mark.parametrize(
+    "method", ["lebedev", "spherical", "maxdet", "ahrens_beylkin", "icosahedral"]
+)
 def test_integration_of_constant(degree, method):
     r"""Test integration of spherical harmonic is accurate."""
     grid = AngularGrid(degree=degree, method=method)
@@ -139,7 +142,9 @@ def test_integration_of_constant(degree, method):
 
 
 @pytest.mark.parametrize("degree", [5, 10, 100])
-@pytest.mark.parametrize("method", ["lebedev", "spherical", "maxdet", "ahrens_beylkin"])
+@pytest.mark.parametrize(
+    "method", ["lebedev", "spherical", "maxdet", "ahrens_beylkin", "icosahedral"]
+)
 def test_integration_of_spherical_harmonic_up_to_degree(degree, method):
     r"""Test integration of spherical harmonic is accurate."""
     grid = AngularGrid(degree=degree, method=method)
@@ -175,7 +180,9 @@ def test_integration_of_spherical_harmonic_not_accurate_beyond_degree(method):
     assert np.abs(grid.integrate(sph_harm[(6) ** 2, :])) > 1e-8
 
 
-@pytest.mark.parametrize("method", ["lebedev", "spherical", "maxdet", "ahrens_beylkin"])
+@pytest.mark.parametrize(
+    "method", ["lebedev", "spherical", "maxdet", "ahrens_beylkin", "icosahedral"]
+)
 def test_orthogonality_of_spherical_harmonic_up_to_degree_three(method):
     r"""Test orthogonality of spherical harmonic up to degree 3 is accurate."""
     degree = 3
@@ -238,6 +245,7 @@ ALL_PACKAGED_GRIDS = [
         ("spherical", SPHERICAL_DEGREES),
         ("maxdet", MAX_DET_DEGREES),
         ("ahrens_beylkin", AHRENS_BEYLKIN_DEGREES),
+        ("icosahedral", ICOSAHEDRAL_DEGREES),
     ]
     for degree in sorted(degrees)
 ]
@@ -262,3 +270,44 @@ def test_every_packaged_grid_is_a_quadrature_of_its_degree(method, degree):
     for k in range(min(degree, 30) + 1):
         expected = 4.0 * np.pi / (k + 1) if k % 2 == 0 else 0.0
         assert_almost_equal(grid.weights @ projections**k, expected, decimal=10)
+
+
+def test_icosahedral_grids_are_nested():
+    r"""Test that each icosahedral grid is the first points of the next larger one."""
+    degrees = sorted(ICOSAHEDRAL_DEGREES)
+    assert [ICOSAHEDRAL_DEGREES[d] for d in degrees] == [10 * 4**n + 2 for n in range(len(degrees))]
+    for small, large in zip(degrees[:-1], degrees[1:], strict=True):
+        grid_s = AngularGrid(degree=small, method="icosahedral", cache=False)
+        grid_l = AngularGrid(degree=large, method="icosahedral", cache=False)
+        assert_array_equal(grid_s.points, grid_l.points[: grid_s.size])
+
+
+@pytest.mark.parametrize("degree", sorted(ICOSAHEDRAL_DEGREES))
+def test_icosahedral_weights_are_positive_and_symmetric(degree):
+    r"""Test that icosahedral weights are positive and the grid is symmetric under inversion."""
+    grid = AngularGrid(degree=degree, method="icosahedral", cache=False)
+    assert np.all(grid.weights > 0.0)
+    # the point set is closed under x -> -x, with the same weight on x and -x
+    order = np.lexsort(np.round(grid.points, 12).T)
+    order_inv = np.lexsort(np.round(-grid.points, 12).T)
+    assert_almost_equal(grid.points[order], -grid.points[order_inv], decimal=12)
+    assert_almost_equal(grid.weights[order], grid.weights[order_inv], decimal=12)
+
+
+@pytest.mark.parametrize("degree", [d for d in sorted(ICOSAHEDRAL_DEGREES) if d <= 51])
+def test_icosahedral_grid_integrates_all_spherical_harmonics_up_to_degree(degree):
+    r"""Test that an icosahedral grid integrates every real spherical harmonic up to its degree."""
+    grid = AngularGrid(degree=degree, method="icosahedral", cache=False)
+    phi = np.arccos(np.clip(grid.points[:, 2], -1.0, 1.0))
+    theta = np.arctan2(grid.points[:, 1], grid.points[:, 0])
+    sph_harm = generate_real_spherical_harmonics(degree, theta, phi)
+    expected = np.zeros(len(sph_harm))
+    expected[0] = np.sqrt(4.0 * np.pi)
+    assert_almost_equal(sph_harm @ grid.weights, expected, decimal=12)
+
+
+def test_convert_icosahedral_sizes_to_degrees():
+    r"""Test that icosahedral sizes map to the degree of the next supported grid."""
+    sizes = np.array([12, 42, 100, 162, 643, 10242])
+    degrees = AngularGrid.convert_angular_sizes_to_degrees(sizes, "icosahedral")
+    assert_array_equal(degrees, [5, 9, 15, 15, 51, 101])
