@@ -91,7 +91,8 @@ class AtomGrid(Grid):
         method: str, optional, keyword-only
             Method for constructing the angular grid. Options are "lebedev" (for Lebedev-Laikov),
             "spherical" (for symmetric spherical t-design), "maxdet" (for maximum determinant grids),
-            and "ahrens_beylkin" (for Ahrens-Beylkin grids).
+            "ahrens_beylkin" (for Ahrens-Beylkin grids), and "icosahedral" (for nested icosahedral
+            grids).
             Default is "lebedev".
 
         """
@@ -176,7 +177,8 @@ class AtomGrid(Grid):
         method: str, optional
             Method for constructing the angular grid. Options are "lebedev" (for Lebedev-Laikov),
             "spherical" (for symmetric spherical t-design), "maxdet" (for maximum determinant grids),
-            and "ahrens_beylkin" (for Ahrens-Beylkin grids).
+            "ahrens_beylkin" (for Ahrens-Beylkin grids), and "icosahedral" (for nested icosahedral
+            grids).
             Default is "lebedev".
 
         Notes
@@ -285,7 +287,8 @@ class AtomGrid(Grid):
         method: str, optional
             Method for constructing the angular grid. Options are "lebedev" (for Lebedev-Laikov),
             "spherical" (for symmetric spherical t-design), "maxdet" (for maximum determinant grids),
-            and "ahrens_beylkin" (for Ahrens-Beylkin grids).
+            "ahrens_beylkin" (for Ahrens-Beylkin grids), and "icosahedral" (for nested icosahedral
+            grids).
             Default is "lebedev".
 
         Returns
@@ -796,7 +799,8 @@ class AtomGrid(Grid):
         method: str, optional
             Method for constructing the angular grid. Options are "lebedev" (for Lebedev-Laikov),
             "spherical" (for symmetric spherical t-design), "maxdet" (for maximum determinant grids),
-            and "ahrens_beylkin" (for Ahrens-Beylkin grids).
+            "ahrens_beylkin" (for Ahrens-Beylkin grids), and "icosahedral" (for nested icosahedral
+            grids).
             Default is "lebedev".
 
         Returns
@@ -877,7 +881,8 @@ class AtomGrid(Grid):
         method: str, optional
             Method for constructing the angular grid. Options are "lebedev" (for Lebedev-Laikov),
             "spherical" (for symmetric spherical t-design), "maxdet" (for maximum determinant grids),
-            and "ahrens_beylkin" (for Ahrens-Beylkin grids).
+            "ahrens_beylkin" (for Ahrens-Beylkin grids), and "icosahedral" (for nested icosahedral
+            grids).
             Default is "lebedev".
 
         Returns

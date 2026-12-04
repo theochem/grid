@@ -36,6 +36,13 @@ This code was distributed through CCL (http://www.ccl.net/).
 
 The symmetric spherical t-design were obtained from reference [7]_.
 
+The icosahedral grids are nested: the points of each grid are the first points of the next
+larger grid. Level n has ``10 * 4**n + 2`` points, made by n midpoint subdivisions of the
+icosahedron [8]_ with the new points pushed onto the unit sphere. The weights are positive, equal
+on each orbit of the icosahedral group :math:`I_h`, and integrate all spherical harmonics up to
+the grid degree exactly. Among such weights, the ones closest to the spherical Voronoi cell areas
+of the points were chosen.
+
 References
 ----------
 The following references are for the Lebedev grid points.
@@ -61,6 +68,12 @@ The following references are for the symmetric spherical t-design points:
    In: Dick J., Kuo F., Wozniakowski H. (eds) Contemporary Computational Mathematics -
    A Celebration of the 80th Birthday of Ian Sloan. Springer (2018) pp. 1243-1285
    https://doi.org/10.1007/978-3-319-72456-0_57
+
+The following reference is for the icosahedral grid points:
+
+.. [8] J. R. Baumgardner, and P. O. Frederickson "Icosahedral Discretization of the Two-Sphere"
+   SIAM Journal on Numerical Analysis, Vol. 22, No. 6, 1985, pp. 1107-1115.
+   https://doi.org/10.1137/0722066
 
 """
 
@@ -333,18 +346,22 @@ AHRENS_BEYLKIN_NPOINTS = {
     7512: 149,
     15012: 210,
 }
+# Nested icosahedral grids: level n has 10 * 4**n + 2 points
+ICOSAHEDRAL_NPOINTS = {12: 5, 42: 9, 162: 15, 642: 27, 2562: 51, 10242: 101}
 
 # Lebedev/Spherical dictionary of grid's degrees (keys) and numbers of points (values)
 LEBEDEV_DEGREES = dict([(v, k) for k, v in LEBEDEV_NPOINTS.items()])
 SPHERICAL_DEGREES = dict([(v, k) for k, v in SPHERICAL_NPOINTS.items()])
 MAX_DET_DEGREES = dict([(v, k) for k, v in MAX_DET_NPOINTS.items()])
 AHRENS_BEYLKIN_DEGREES = dict([(v, k) for k, v in AHRENS_BEYLKIN_NPOINTS.items()])
+ICOSAHEDRAL_DEGREES = dict([(v, k) for k, v in ICOSAHEDRAL_NPOINTS.items()])
 
 # Cache is used to store the angular grid
 LEBEDEV_CACHE = {}
 SPHERICAL_CACHE = {}
 MAX_DET_CACHE = {}
 AHRENS_BEYLKIN_CACHE = {}
+ICOSAHEDRAL_CACHE = {}
 
 
 class AngularGrid(Grid):
@@ -397,8 +414,8 @@ class AngularGrid(Grid):
         method: str, optional, keyword-only
             Method for constructing the angular grid. Options are "lebedev" (for Lebedev-Laikov),
             "spherical" (for symmetric spherical t-design), "maxdet" (for maximum determinant
-            grids), and "ahrens_beylkin" (for Ahrens-Beylkin grids).
-            Default is "lebedev".
+            grids), "ahrens_beylkin" (for Ahrens-Beylkin grids), and "icosahedral" (for nested
+            icosahedral grids). Default is "lebedev".
 
         Returns
         -------
@@ -410,6 +427,9 @@ class AngularGrid(Grid):
         - Sometimes the weights for Lebedev-Laikov grids can be negative. Choosing degrees that have
           positive weights can mitigate round-off errors. Degrees equal to 13, 25 or 27 have
           negative weights. See https://github.com/theochem/grid/issues/158.
+        - Icosahedral grids are nested: the points of a grid are the first points of the next
+          larger grid, so the integral on the larger grid can reuse the function values of the
+          smaller one (e.g., to estimate the error of the smaller grid).
 
         """
         # check if the method is supported
@@ -422,10 +442,12 @@ class AngularGrid(Grid):
             cache_dict = MAX_DET_CACHE
         elif method == "ahrens_beylkin":
             cache_dict = AHRENS_BEYLKIN_CACHE
+        elif method == "icosahedral":
+            cache_dict = ICOSAHEDRAL_CACHE
         else:
             raise ValueError(
                 f"Method {method} is not supported, choose "
-                "'lebedev', 'spherical', 'maxdet' or 'ahrens_beylkin'"
+                "'lebedev', 'spherical', 'maxdet', 'ahrens_beylkin' or 'icosahedral'"
             )
 
         # allow only one of degree or size to be given
@@ -454,8 +476,8 @@ class AngularGrid(Grid):
         self._degree = degree
         # Multiply weights by 4 pi, so that the spherical harmonics are orthonormal,
         #   etc. \int Y_l1 Y_l2 = \delta_{l1, l2}
-        # (not necessary for maxdet, already normalized to 4 pi / N)
-        if method in ["maxdet", "ahrens_beylkin"]:
+        # (not necessary for maxdet, ahrens_beylkin and icosahedral, their weights sum to 4 pi)
+        if method in ["maxdet", "ahrens_beylkin", "icosahedral"]:
             super().__init__(points, weights)
         else:
             super().__init__(points, weights * 4 * np.pi)
@@ -491,7 +513,8 @@ class AngularGrid(Grid):
         method: str
             Method for constructing the angular grid. Options are "lebedev" (Lebedev-Laikov),
             "spherical" (symmetric spherical t-design), "maxdet" (maximum determinant grids),
-            or "ahrens_beylkin" (for Ahrens-Beylkin grids).
+            "ahrens_beylkin" (for Ahrens-Beylkin grids), or "icosahedral" (for nested
+            icosahedral grids).
 
         Returns
         -------
@@ -526,8 +549,9 @@ class AngularGrid(Grid):
             `degree` and `size` are given `degree` is used for constructing the grid.
         method: str
             Method for constructing the angular grid. Options are "lebedev" (for Lebedev-Laikov),
-            "spherical" (for symmetric spherical t-design), and "maxdet" (for maximum determinant
-            grids).
+            "spherical" (for symmetric spherical t-design), "maxdet" (for maximum determinant
+            grids), "ahrens_beylkin" (for Ahrens-Beylkin grids), and "icosahedral" (for nested
+            icosahedral grids).
 
         Returns
         -------
@@ -546,10 +570,12 @@ class AngularGrid(Grid):
             dict_degrees, dict_npoints = MAX_DET_DEGREES, MAX_DET_NPOINTS
         elif method == "ahrens_beylkin":
             dict_degrees, dict_npoints = AHRENS_BEYLKIN_DEGREES, AHRENS_BEYLKIN_NPOINTS
+        elif method == "icosahedral":
+            dict_degrees, dict_npoints = ICOSAHEDRAL_DEGREES, ICOSAHEDRAL_NPOINTS
         else:
             raise ValueError(
                 f"Method {method} is not supported, choose "
-                "'lebedev', 'spherical', 'maxdet' or 'ahrens_beylkin'"
+                "'lebedev', 'spherical', 'maxdet', 'ahrens_beylkin' or 'icosahedral'"
             )
 
         # check whether degree and size are valid
@@ -603,8 +629,10 @@ class AngularGrid(Grid):
         size : int
             Number of angular grid points.
         method: str
-            Method for constructing the angular grid. Options are "lebedev" (for Lebedev-Laikov)
-            and "spherical" (for symmetric spherical t-design).
+            Method for constructing the angular grid. Options are "lebedev" (for Lebedev-Laikov),
+            "spherical" (for symmetric spherical t-design), "maxdet" (for maximum determinant
+            grids), "ahrens_beylkin" (for Ahrens-Beylkin grids), and "icosahedral" (for nested
+            icosahedral grids).
 
         Returns
         -------
@@ -626,10 +654,13 @@ class AngularGrid(Grid):
         elif method == "ahrens_beylkin":
             dict_degrees, dict_npoints = AHRENS_BEYLKIN_DEGREES, AHRENS_BEYLKIN_NPOINTS
             file_path = "grid.data.ahrens_beylkin"
+        elif method == "icosahedral":
+            dict_degrees, dict_npoints = ICOSAHEDRAL_DEGREES, ICOSAHEDRAL_NPOINTS
+            file_path = "grid.data.icosahedral"
         else:
             raise ValueError(
                 f"Method {method} is not supported, choose "
-                "'lebedev', 'spherical', 'maxdet' or 'ahrens_beylkin'"
+                "'lebedev', 'spherical', 'maxdet', 'ahrens_beylkin' or 'icosahedral'"
             )
 
         # check whether degree and size are valid
