@@ -19,9 +19,9 @@
 # --
 """Hirshfeld Weights Module."""
 
+from importlib.resources import files
 
 import numpy as np
-from importlib.resources import files
 from scipy.interpolate import CubicSpline
 
 
@@ -36,6 +36,62 @@ class HirshfeldWeights:
         """Return radial grid points and neutral density for a given atomic number."""
         data = np.load(files("grid.data.proatoms").joinpath(f"a{num:03d}.npz"))
         return data["r"], data["dn"]
+
+    @staticmethod
+    def _get_proatom_log_density(num, coords_radial):
+        """Evaluate log-density of pro-atom on the given radial points.
+
+        Interpolates ``log(rho)`` with a natural cubic spline over the strictly
+        positive tabulated radial grid and extrapolates linearly in log-space
+        (exponential decay) beyond the tabulated upper bound so the
+        reconstructed density remains strictly non-negative and free of
+        polynomial oscillation.
+
+        Parameters
+        ----------
+        num: int
+            Atomic number of pro-atom.
+        coords_radial: np.ndarray(K,)
+            Radial grid points.
+
+        Returns
+        -------
+        np.ndarray(K,)
+            Natural logarithm of pro-atom densities evaluated on :math:`K`
+            radial grid points.
+        """
+        rad, rho = HirshfeldWeights._load_npz_proatom(num)
+        pos = rho > 0
+        if np.count_nonzero(pos) < 2:
+            raise ValueError(
+                "Pro-atom density table must contain at least two strictly positive entries."
+            )
+        rad = rad[pos]
+        log_rho = np.log(rho[pos])
+
+        r = np.asarray(coords_radial, dtype=float).ravel()
+        cspline = CubicSpline(rad, log_rho, bc_type="natural", extrapolate=False)
+
+        r_clipped = np.clip(r, rad[0], rad[-1])
+        out = cspline(r_clipped)
+
+        above = r > rad[-1]
+        if np.any(above):
+            tail_slope = min(float(cspline(rad[-1], 1)), 0.0)
+            if tail_slope == 0.0:
+                out[above] = log_rho[-1]
+            else:
+                out[above] = log_rho[-1] + tail_slope * (r[above] - rad[-1])
+
+        below = r < rad[0]
+        if np.any(below):
+            head_slope = float(cspline(rad[0], 1))
+            if head_slope == 0.0:
+                out[below] = log_rho[0]
+            else:
+                out[below] = log_rho[0] + head_slope * (r[below] - rad[0])
+
+        return out
 
     @staticmethod
     def _get_proatom_density(num, coords_radial):
@@ -53,13 +109,7 @@ class HirshfeldWeights:
         np.ndarray(K,)
             Pro-atom densities evaluated on :math:`K` radial grid points.
         """
-        # get pre-computed radial grid points & density of pro-atom
-        rad, rho = HirshfeldWeights._load_npz_proatom(num)
-        # interpolate pro-atom density
-        cspline = CubicSpline(rad, rho, bc_type="natural", extrapolate=True)
-        # evaluate pro-atom density on the given points
-        out = cspline(coords_radial).flatten()
-        return out
+        return np.exp(HirshfeldWeights._get_proatom_log_density(num, coords_radial))
 
     @staticmethod
     def generate_proatom(points, coord, num):
@@ -105,16 +155,39 @@ class HirshfeldWeights:
         """
         if atnums.dtype != int:
             raise TypeError(f"Parameter atnums dtype {atnums.dtype} should be int.")
-        aim_weights = np.zeros(len(points))
-        promolecule = np.zeros(len(points))
-        # evaluate (neutral) pro-atom densities & pro-molecule density
+        n_points = len(points)
+        n_atoms = len(atnums)
+        log_aim_weights = np.full(n_points, -np.inf, dtype=float)
+        covered = np.zeros(n_points, dtype=bool)
+        max_log = np.full(n_points, -np.inf, dtype=float)
+        sum_exp = np.zeros(n_points, dtype=float)
+        # Shifted online log-sum-exp keeps the denominator O(1) at all finite radii
+        # (avoiding float64 ULP absorption at large r such as 1e16) in O(N) memory.
+        log_density_fn = type(self)._get_proatom_log_density
         for index, atnum in enumerate(atnums):
-            proatom = HirshfeldWeights.generate_proatom(points, atcoords[index], atnum)
-            promolecule += proatom
+            dist = np.linalg.norm(points[:, None] - atcoords[index], axis=-1)
+            log_proatom = log_density_fn(atnum, dist)
+            new_max = np.maximum(max_log, log_proatom)
+            both_neg_inf = np.isneginf(new_max)
+            safe_max = np.where(both_neg_inf, 0.0, new_max)
+            prev_scale = np.where(np.isneginf(max_log), 0.0, np.exp(max_log - safe_max))
+            curr_term = np.where(both_neg_inf, 0.0, np.exp(log_proatom - safe_max))
+            sum_exp = sum_exp * prev_scale + curr_term
+            max_log = new_max
             start, end = indices[index], indices[index + 1]
-            aim_weights[start:end] = proatom[start:end]
-        # evaluate weights
-        aim_weights /= promolecule
-        # check weights are all positive
-        # assert np.all(aim_weights >= 0), np.min(aim_weights)
+            log_aim_weights[start:end] = log_proatom[start:end]
+            covered[start:end] = True
+
+        aim_weights = np.zeros(n_points, dtype=float)
+        positive_denom = sum_exp > 0.0
+        if np.any(positive_denom):
+            aim_weights[positive_denom] = (
+                np.exp(log_aim_weights[positive_denom] - max_log[positive_denom])
+                / sum_exp[positive_denom]
+            )
+        # For points where all pro-atom log-densities underflowed to -inf (e.g. r == inf),
+        # assign equal finite weights 1 / M to covered atoms rather than emitting NaN.
+        zero_denom_covered = (~positive_denom) & covered
+        if np.any(zero_denom_covered) and n_atoms > 0:
+            aim_weights[zero_denom_covered] = 1.0 / n_atoms
         return aim_weights
