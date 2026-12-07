@@ -888,22 +888,27 @@ class TestAtomGrid:
         true = atgrid.moments(orders=order, centers=center, func_vals=gaussian, type_mom="pure")
         assert_allclose(np.ravel(true), horton_answer, atol=1e-6)
 
-    def test_pure_radial_moments_of_identity_function_against_pure_moments(self):
-        r"""Test pure-radial multipole moments with identity function against pure moments."""
+    def test_pure_radial_moments_of_gaussian_against_pure_moments(self):
+        r"""Test pure-radial multipole moments of a Gaussian against pure moments."""
         center = np.array([[0.0, 0.0, 0.0]])
         # Generate atomic grid.
         oned = GaussLaguerre(100)
         atgrid = AtomGrid(oned, degrees=[50])
         order = 3
-        ident_func = np.ones(atgrid.points.shape[0])
-        true, orders = atgrid.moments(order, center, ident_func, "pure-radial", return_orders=True)
+        # Use a decaying function: the moments of a constant function diverge, and on this
+        # grid they are sums of terms of about 1e15 that only leave rounding noise.
+        # Off-center, so the moments with l > 0 are not zero.
+        func = np.exp(-np.linalg.norm(atgrid.points - np.array([0.3, -0.2, 0.5]), axis=1) ** 2)
+        true, orders = atgrid.moments(order, center, func, "pure-radial", return_orders=True)
 
         radial = atgrid.convert_cartesian_to_spherical(atgrid.points, center=center[0])[:, 0]
         # Go through each (n, deg, m)
         for i, (n, deg, ord) in enumerate(orders):
             index = deg**2 + 2 * ord - 1 if ord > 0 else deg**2 - 2 * ord
-            # Integrate Y_l^m r^l f(x) where f(x)=r^n
-            desired, orders = atgrid.moments(deg, center, radial**n, "pure", return_orders=True)
+            # Integrate Y_l^m r^l g(x) where g(x)=r^n f(x)
+            desired, orders = atgrid.moments(
+                deg, center, radial**n * func, "pure", return_orders=True
+            )
             assert_allclose(desired[index], true[i], atol=1e-4)
 
     def test_radial_moments_of_gaussian_against_horton(self):
