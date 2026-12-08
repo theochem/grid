@@ -785,6 +785,20 @@ class TestAtomGrid:
                 # Raise error since it can't do derivative beyond one.
                 interp_func(xyz, deriv=3)
 
+    @pytest.mark.parametrize("center", [np.zeros(3), np.array([0.3, -0.2, 0.5])])
+    def test_interpolate_derivative_on_z_axis(self, center):
+        """Test the interpolated Cartesian derivative on the z-axis through the center."""
+        odg = OneDGrid(np.linspace(0.01, 10, num=50), np.ones(50), (0, np.inf))
+        rad = IdentityRTransform().transform_1d_grid(odg)
+        atgrid = AtomGrid(rad, degrees=[11], center=center)
+        x, y, z = (atgrid.points - center).T
+        interp_func = atgrid.interpolate(x + 2.0 * y + z + x * z)
+        # Points on the z-axis (phi = 0 and pi) and one just off it.
+        offsets = np.array([[0.0, 0.0, 1.5], [0.0, 0.0, -1.5], [1e-12, 0.0, 2.5]])
+        x, y, z = offsets.T
+        ref_deriv = np.array([1.0 + z, 2.0 * np.ones(3), 1.0 + x]).T
+        assert_allclose(interp_func(center + offsets, deriv=1), ref_deriv, atol=1e-6)
+
     def test_cartesian_moment_integral_with_gaussian_upto_order_1(self):
         r"""Test Cartesian moment integral of Gaussian up to order 1."""
         # The moment integral is computed analytically with wolframalpha in one-dimension.
