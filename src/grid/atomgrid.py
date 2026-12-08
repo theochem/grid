@@ -737,6 +737,21 @@ class AtomGrid(Grid):
                         theta_i,
                         phi_i,
                     )
+                # On the z-axis through the center (phi = 0 or pi), theta is undefined and
+                # the Jacobian above loses the x and y components. There the derivative
+                # along (cos(theta), sin(theta), 0) is cos(phi) / r times the derivative wrt
+                # phi at that theta, so use theta = 0 for x and theta = pi / 2 for y.
+                on_axis = (np.abs(np.sin(phi)) < 1e-10) & (r_pts > 0.0)
+                if np.any(on_axis):
+                    phi_axis = phi[on_axis]
+                    for i_cart, theta_axis in ((0, 0.0), (1, np.pi / 2.0)):
+                        deriv_sph_axis = generate_derivative_real_spherical_harmonics(
+                            self.l_max // 2, np.full(len(phi_axis), theta_axis), phi_axis
+                        )
+                        deriv_phi_axis = np.einsum(
+                            "ij,ij->j", radial_components[:, on_axis], deriv_sph_axis[1]
+                        )
+                        derivs[on_axis, i_cart] = np.cos(phi_axis) * deriv_phi_axis / r_pts[on_axis]
                 return derivs
             elif not only_radial_deriv and deriv != 0:
                 raise ValueError(
