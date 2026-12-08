@@ -3,6 +3,8 @@ import numpy as np
 class delauney:
     def __init__(self):
         pass
+    def __call__(self, points, atcoords, atnums, indices):
+        return self.computeWeights(points, atcoords, atnums, indices)
     def eta(r,Ri,Rj):
         pass
     def Del(atcoords):
