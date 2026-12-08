@@ -24,9 +24,7 @@ import warnings
 
 import numpy as np
 
-#
 from scipy.spatial import Delaunay
-#
 
 from grid.utils import get_cov_radii
 
@@ -295,9 +293,10 @@ class BeckeWeights:
         n_indptr, n_indices = tri.vertex_neighbor_vertices
         # include initial vertex indicies in each Delanunay set
         d_indices = np.insert(n_indices, n_indptr[:-1], np.arange(num_coords - 1))
-        d_indptr = n_inpdtr + np.arange(num_coords)
+        d_indptr = n_indptr + np.arange(num_coords)
+        del n_indptr, n_indices
         # s_ab is the product of switch_func only for delaunay neighbors and initial vertex
-        coord_indices = np.repeat(np.arange(num_coords), np.diff(indptr))
+        coord_indices = np.repeat(np.arange(num_coords), np.diff(d_indptr))
         s_ab = np.multiply.reduceat(s_ab[:, coord_indices, d_indices], d_indptr[:-1], axis=1)
 
         # calculate weight for each point in select
