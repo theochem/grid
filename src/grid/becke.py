@@ -232,6 +232,8 @@ class BeckeWeights:
         # |r_A - r| for each points, nucleus pair
         # check ``select``
         num_coords = len(atcoords)
+        if num_coords < 2:
+            raise ValueError('atcoords must have a length of at least 2')
         if select is None:
             select = np.arange(num_coords)
         elif isinstance(select, (np.integer, int)):
@@ -290,14 +292,15 @@ class BeckeWeights:
 
         # only use delaunay neighbors for switch_func product for each point and atom
         tri = Delaunay(atcoords)
-        n_indptr, n_indices = tri.vertex_neighbor_vertices
-        # include initial vertex indicies in each Delanunay set
-        d_indices = np.insert(n_indices, n_indptr[:-1], np.arange(num_coords - 1))
-        d_indptr = n_indptr + np.arange(num_coords)
-        del n_indptr, n_indices
+        d_indptr, d_indices = tri.vertex_neighbor_vertices
         # s_ab is the product of switch_func only for delaunay neighbors and initial vertex
+        # np.diff(d_indptr) will always be non-zero since num_coords >= 2
         coord_indices = np.repeat(np.arange(num_coords), np.diff(d_indptr))
-        s_ab = np.multiply.reduceat(s_ab[:, coord_indices, d_indices], d_indptr[:-1], axis=1)
+        partial_s_ab = np.multiply.reduceat(s_ab[:, coord_indices, d_indices], d_indptr[:-1], axis=1)
+        # include original vertex in each multiplication, original vertex_neighbor_vertices doesn't
+        diag_coords = np.arange(num_coords)
+        s_ab = partial_s_ab * s_ab[:, diag_coords, diag_coords]
+        del partial_s_ab
 
         # calculate weight for each point in select
         if sectors == 1:
