@@ -24,6 +24,10 @@ import warnings
 
 import numpy as np
 
+#
+from scipy.spatial import Delaunay
+#
+
 from grid.utils import get_cov_radii
 
 
@@ -190,6 +194,112 @@ class BeckeWeights:
         s_ab[np.isnan(s_ab)] = 1
         # product up A_B, A_C, A_D ... along rows
         s_ab = np.prod(s_ab, axis=-1)
+        # calculate weight for each point in select
+        if sectors == 1:
+            weights += s_ab[:, select[0]] / np.sum(s_ab, axis=-1)
+        else:
+            for i in range(sectors):
+                sub_s_ab = s_ab[pt_ind[i] : pt_ind[i + 1]]
+                weights[pt_ind[i] : pt_ind[i + 1]] += sub_s_ab[:, select[i]] / np.sum(
+                    sub_s_ab, axis=-1
+                )
+        return weights
+
+
+    def generate_delaunay_weights(self, points, atcoords, atnums, *, select=None, pt_ind=None):
+        r"""Calculate Delaunay integration weights of points for select atom.
+
+        The units of the points and coordinates should match `radii` attribute.
+
+        Parameters
+        ----------
+        points : np.ndarray(N, 3)
+            Cartesian coordinates of :math:`N` grid points.
+        atcoords : np.ndarray(M, 3)
+            Cartesian coordinates of :math:`M` atoms in molecule.
+        atnums : np.ndarray(M,)
+            Atomic number of :math:`M` atoms in molecule.
+        select : list or integer, optional
+            Index of atom index to calculate Becke weights
+        pt_ind : list, optional
+            Index of points for splitting sectors
+
+        Return
+        ------
+        np.ndarray(N, )
+            Becke integration weights of :math:`N` grid points.
+
+        """
+        # select could be an array for more complicated case
+        # |r_A - r| for each points, nucleus pair
+        # check ``select``
+        num_coords = len(atcoords)
+        if select is None:
+            select = np.arange(num_coords)
+        elif isinstance(select, (np.integer, int)):
+            select = [select]
+        # check ``pt_ind`` points index
+        if pt_ind is None:
+            pt_ind = []
+        elif len(pt_ind) == 1:
+            raise ValueError("pt_ind need include the ends of each section")
+        # check how many sectors for becke weights need to be calculated
+        sectors = max(len(pt_ind) - 1, 1)  # total sectors
+        if sectors != len(select):
+            raise ValueError("# of select does not equal to # of indices.")
+        weights = np.zeros(len(points))
+        n_p = np.linalg.norm(atcoords[:, None] - points, axis=-1)
+        # shape of n_p is (#nucs, #points)
+        # |r_A - r| - |r_B - r| for each points with pair(A, B) nucleus
+        # (#nucs, None, #points) - (#nucs, #points) -> (#nucs, #nucs, #points)
+        n_n_p = n_p[:, None] - n_p
+        atomic_dist = np.linalg.norm(atcoords[:, None] - atcoords, axis=-1)
+        # ignore 0 / 0 runtime warning
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            # mu_p_n_n shape (#points, #uncs, #uncs)
+            # after switching indices, mu_p_n_n[i, j, k] is the elliptical coordinate of point i
+            # relative to coords atcoords[j, k]
+            mu_p_n_n = n_n_p.transpose([2, 0, 1]) / atomic_dist
+        del n_n_p
+        # if the radii of an atom is np.nan, use the radii with 1 less atomic number
+        specified_radius = [self._radii[num] for num in atnums]
+        indices = np.where(np.isnan(specified_radius))[0]
+        if len(indices) != 0:
+            warnings.warn(
+                f"Covalent radii for the following atom numbers {atnums[indices]} is nan."
+                f" Instead the radii with 1 less the atomic number is used.",
+                stacklevel=2,
+            )
+        radii = np.array(
+            [
+                (
+                    self._radii[num]
+                    if not np.isnan(self._radii[num])
+                    # if n-1 radii is nan, use the n-2 instead
+                    else np.nan_to_num(self._radii[num - 1]) or np.nan_to_num(self._radii[num - 2])
+                )
+                for num in atnums
+            ]
+        )
+        alpha = BeckeWeights._calculate_alpha(radii)
+        v_pp = mu_p_n_n + alpha * (1 - mu_p_n_n**2)
+        del mu_p_n_n
+        s_ab = 0.5 * (1 - BeckeWeights._switch_func(v_pp, order=self._order))
+        del v_pp
+        # convert nan to 1
+        s_ab[np.isnan(s_ab)] = 1
+
+        # only use delaunay neighbors for switch_func product for each point and atom
+        tri = Delaunay(atcoords)
+        n_indptr, n_indices = tri.vertex_neighbor_vertices
+        # include initial vertex indicies in each Delanunay set
+        d_indices = np.insert(n_indices, n_indptr[:-1], np.arange(num_coords - 1))
+        d_indptr = n_inpdtr + np.arange(num_coords)
+        # s_ab is the product of switch_func only for delaunay neighbors and initial vertex
+        coord_indices = np.repeat(np.arange(num_coords), np.diff(indptr))
+        s_ab = np.multiply.reduceat(s_ab[:, coord_indices, d_indices], d_indptr[:-1], axis=1)
+
         # calculate weight for each point in select
         if sectors == 1:
             weights += s_ab[:, select[0]] / np.sum(s_ab, axis=-1)
