@@ -7,8 +7,9 @@ class delauney:
         pass
     def Del(atcoords):
         pass
-    def kap(r):
-        pass
+    def kap(atcoords, points):
+        n_p = np.linalg.norm(atcoords[:, None] - points, axis=-1)
+        return np.argmin(n_p, axis=0)
     def computeWeights(self, points, atcoords, atnums, indices):
         """
         - points is an nparray (N,3) that contains all molecular grid points
