@@ -718,9 +718,6 @@ def generate_derivative_real_spherical_harmonics(l_max: int, theta: np.ndarray, 
     r"""
     Generate derivatives of real spherical harmonics.
 
-    If :math:`\phi` is zero, then the first component of the derivative wrt to
-    :math:`phi` is set to zero.
-
     Parameters
     ----------
     l_max : int
@@ -741,20 +738,22 @@ def generate_derivative_real_spherical_harmonics(l_max: int, theta: np.ndarray, 
 
     Notes
     -----
-    - The derivative with respect to :math:`\phi` is
-
-    .. math::
-        \frac{\partial Y_l^m(\theta, \phi)}{\partial\phi} = -m Y_l^{-m}(\theta, \phi)
-
     - The derivative with respect to :math:`\theta` is
 
     .. math::
-        \frac{\partial Y_l^m(\theta, \phi)}{\partial\phi} = |m| \cot(\phi)
-         \Re (Y_l^{|m|}(\theta, \phi)) + \sqrt{(n - |m|)(n + |m| + 1)}
-         Re(e^{-i\theta} Y_l^{|m| + 1}(\theta, \phi))
+        \frac{\partial Y_l^m(\theta, \phi)}{\partial\theta} = -m Y_l^{-m}(\theta, \phi)
 
-    for positive :math:`m` and for negative :math:`m`\, the real projection :math:`\Re` is replaced
-    with the imaginary projection :math:`\Im`\.
+    - The derivative with respect to :math:`\phi` is computed from the complex spherical
+      harmonics with :math:`k = |m|`\,
+
+    .. math::
+        \frac{\partial Y_l^k}{\partial\phi} = \frac{1}{2} \left(
+         \sqrt{(l - k)(l + k + 1)} e^{-i\theta} Y_l^{k + 1}
+         - \sqrt{(l + k)(l - k + 1)} e^{i\theta} Y_l^{k - 1} \right),
+
+    taking the real projection :math:`\Re` for positive :math:`m` and the imaginary
+    projection :math:`\Im` for negative :math:`m`\. This form has no :math:`\cot(\phi)`
+    term, so it is also valid at the poles :math:`\phi = 0, \pi`\.
 
     """
     num_pts = len(theta)
@@ -781,30 +780,29 @@ def generate_derivative_real_spherical_harmonics(l_max: int, theta: np.ndarray, 
 
             output[0, i_output, :] = -float(m) * sph_harm_degree[index_m(-m), :]
 
-            # Take derivative wrt to phi:
-            with np.errstate(divide="ignore", invalid="ignore"):
-                cot_tangent = 1.0 / np.tan(phi)
-            cot_tangent[np.abs(np.tan(phi)) < 1e-10] = 0.0
-            # Calculate the derivative in two pieces:
-            fac = np.sqrt((l_val - np.abs(float(m))) * (l_val + np.abs(m) + 1))
-            output[1, i_output, :] = np.abs(float(m)) * cot_tangent * sph_harm_degree[index_m(m), :]
-            # Compute it using SciPy, removing conway phase (-1)^m and multiply by 2^0.5.
-            sph_harm_m = (
-                fac
-                * sph_harm_y(l_val, np.abs(int(m)) + 1, phi, theta)
-                * np.sqrt(2)
-                * (-1.0) ** float(m)
+            # Take derivative wrt to phi of the complex Y_l^k, k = |m|, with SciPy.
+            # This form has no cot(phi), so it stays finite at the poles phi = 0, pi.
+            k = abs(m)
+            deriv_complex = (
+                -np.sqrt((l_val + k) * (l_val - k + 1))
+                * np.conj(complex_expon)
+                * sph_harm_y(l_val, k - 1, phi, theta)
             )
-            if m >= 0:
-                if m < l_val:  # When m == l_val, then fac = 0
-                    output[1, i_output, :] += np.real(complex_expon * sph_harm_m)
+            if k < l_val:  # Y_l^{l+1} does not exist and its factor is zero.
+                deriv_complex += (
+                    np.sqrt((l_val - k) * (l_val + k + 1))
+                    * complex_expon
+                    * sph_harm_y(l_val, k + 1, phi, theta)
+                )
+            deriv_complex /= 2.0
+            # Real projection: remove the Condon-Shortley phase (-1)^m and
+            # multiply by 2^0.5 for m != 0, as in the real spherical harmonics.
+            if m > 0:
+                output[1, i_output, :] = np.sqrt(2) * (-1.0) ** m * np.real(deriv_complex)
             elif m < 0:
-                # generate order m=negative real spherical harmonic
-                if m > -l_val:
-                    output[1, i_output, :] += np.imag(complex_expon * sph_harm_m)
-            if m == 0:
-                # sqrt(2.0) isn't included in Y_l^m only m \neq 0
-                output[1, i_output, :] /= np.sqrt(2.0)
+                output[1, i_output, :] = np.sqrt(2) * (-1.0) ** m * np.imag(deriv_complex)
+            else:
+                output[1, i_output, :] = np.real(deriv_complex)
             i_output += 1
     return output
 

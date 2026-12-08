@@ -266,6 +266,22 @@ def test_derivative_of_spherical_harmonics_with_finite_difference(numb_pts, max_
     assert_almost_equal(actual_answer[1, :], deriv_phi, decimal=3)
 
 
+@pytest.mark.parametrize("phi_pole", [0.0, np.pi])
+def test_derivative_of_spherical_harmonics_wrt_phi_at_the_poles(phi_pole):
+    """Test the derivative wrt phi at phi = 0 and pi with a one-sided finite difference."""
+    l_max = 6
+    theta = np.array([0.0, 0.7, np.pi / 2.0, -2.0])
+    phi = np.full(len(theta), phi_pole)
+    # Step from the pole into the domain [0, pi].
+    step = 1e-5 if phi_pole == 0.0 else -1e-5
+    value = generate_real_spherical_harmonics(l_max, theta, phi)
+    value_1 = generate_real_spherical_harmonics(l_max, theta, phi + step)
+    value_2 = generate_real_spherical_harmonics(l_max, theta, phi + 2.0 * step)
+    deriv_phi = (-3.0 * value + 4.0 * value_1 - value_2) / (2.0 * step)
+    actual_answer = generate_derivative_real_spherical_harmonics(l_max, theta, phi)
+    assert_allclose(actual_answer[1], deriv_phi, atol=1e-6)
+
+
 @pytest.mark.parametrize("numb_pts, max_degree", [[20, 70], [1000, 10], [5000, 7], [100, 15]])
 def test_spherical_harmonic_recursion_against_scipy(numb_pts, max_degree):
     r"""Test spherical harmonic recursion against SciPy implementation."""
