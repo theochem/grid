@@ -7,9 +7,33 @@ class delauney:
         pass
     def Del(atcoords):
         pass
-    def kap(atcoords, points):
-        n_p = np.linalg.norm(atcoords[:, None] - points, axis=-1)
-        return np.argmin(n_p, axis=0)
+    @staticmethod
+    def kap(r, k, atcoords, D):
+        """
+        Walking Algorithm:
+        - returns index of closest nucleus to r
+        - r is an nparray (3,) that contains coordinates of the grid point
+        - k is starting guess for closest nucleus
+        - atcoords provides the position of the nuclei as an nparray (N,3)
+        - D is the list of Delauney neighbors for each nucleus
+
+        """
+        #distance from r to k
+        d_k = np.linalg.norm(r - atcoords[k])
+        while True:
+            #find the Delauney neighbor of k that is closest to r
+            nghbrs = D[k]
+            #for single atoms
+            if len(nghbrs) == 0:
+                return k
+            d = np.linalg.norm(atcoords[nghbrs] - r, axis =-1)
+            j = np.argmin(d)
+            #if the neighbor is closer switch to it and continue loop
+            if d[j] < d_k:
+                k, d_k = nghbrs[j], d[j]
+            #no closer neighbor return k
+            else:
+                return k
     def computeWeights(self, points, atcoords, atnums, indices):
         """
         - points is an nparray (N,3) that contains all molecular grid points
