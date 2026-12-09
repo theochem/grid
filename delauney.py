@@ -5,11 +5,19 @@ class delauney:
         pass
     def __call__(self, points, atcoords, atnums, indices):
         return self.computeWeights(points, atcoords, atnums, indices)
-    def eta(r,Ri,Rj):
-        pass
+    @staticmethod
+    def eta(r,r_A,r_B):
+        # calculate eliptical coordinates
+        # |r_A - r| - |r_B - r| for point r with pair(A, B) nucleus
+        rA_dist = np.linalg.norm(r_A - r, axis=-1)
+        rB_dist = np.linalg.norm(r_B - r, axis=-1)
+        atomic_dist = np.linalg.norm(r_A - r_B)
+        return (rA_dist - rB_dist) / atomic_dist
     def Del(atcoords):
         pass
+    @staticmethod
     def kap(atcoords, points):
+        # finds closest nucleus to each integration point
         n_p = np.linalg.norm(atcoords[:, None] - points, axis=-1)
         return np.argmin(n_p, axis=0)
     def computeWeights(self, points, atcoords, atnums, indices):
