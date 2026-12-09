@@ -36,17 +36,30 @@ class delauney:
             ex: W = [w0,w1,w2] - provides the weight for each grid point
         """
         D = self.Del(atcoords) #replace parameters with whatever is necessary
-        W = np.zeroes(len(points))
-        for i in atcoords:
-            for j in points:
+        k_vals = self.kap(atcoords, points)
+        W = np.zeros(len(points))
+        for i in range(len(atcoords)):
+            for j in range(indices[i], indices[i+1]):
                 ##line 16
-                r = 0
-                k = self.kap(r)
+                r = points[j] # coordinates of grid point j
+                k = k_vals[j] # nearest nucleus to point
+                Dk = [k] + list(D[k]) # nearest nucleus and delauney neighbors
                 """if i is either nearest neighbor or delauney neighbor
                     for l in k and it's neighbors
-                        initialize C =1
+                        initialize C = 1
                         for neighbors of l
                             x = eta()
                             S = ssf of x
                             C = C*S
                 W = C/Sum of C?"""
+                if i not in Dk:
+                    continue
+                C = {}
+                for l in Dk:
+                    C[l] = 1.0
+                    for n in l:
+                        x = self.eta(r, atcoords[l], atcoords[n])
+                        C[l] *= self.ssf(x)
+                W = C[i] / sum(C.values())
+        return W
+
