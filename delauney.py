@@ -1,4 +1,6 @@
 import numpy as np
+from scipy.spatial import Delaunay
+
 
 class delauney:
     def __init__(self):
@@ -6,7 +8,23 @@ class delauney:
     def eta(r,Ri,Rj):
         pass
     def Del(atcoords):
-        pass
+        """
+        - atcoords provides the position of the nuclei as an nparray (N,3)
+        - returns a list of each nucleus's delaunay neighbours (using scipy.spatial.Delaunay)
+        """
+        # start and end of all the neighbours that belongs to item i, and all the neighbours Delaunay returns
+        indptr, indices = Delaunay(atcoords).vertex_neighbor_vertices
+
+        neighbors = []
+        for i in range(len(atcoords)):
+            start = indptr[i]
+            end = indptr[i + 1]
+            neighbors_of_i = []
+            for j in indices[start:end]:
+                neighbors_of_i.append(int(j))
+            neighbors.append(sorted(neighbors_of_i))
+
+        return neighbors
     def kap(atcoords, points):
         n_p = np.linalg.norm(atcoords[:, None] - points, axis=-1)
         return np.argmin(n_p, axis=0)
