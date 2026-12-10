@@ -651,3 +651,16 @@ class TestPeriodicGrid3D2CV(PeriodicGridTester):
         ortho = np.cross(self.grid.realvecs[0], self.grid.realvecs[1])
         assert_allclose(np.dot(self.grid.recivecs[0], ortho), 0.0, atol=1e-10)
         assert_allclose(np.dot(self.grid.recivecs[1], ortho), 0.0, atol=1e-10)
+
+
+def test_get_localgrid_1d_negative_realvec():
+    # A lattice vector and its negative describe the same lattice.
+    points = np.linspace(0.0, 0.9, 10)
+    weights = np.full(10, 0.1)
+    positive = PeriodicGrid(points, weights, np.array([1.0]))
+    negative = PeriodicGrid(points, weights, np.array([-1.0]))
+    assert_allclose(negative.spacings, positive.spacings)
+    local_pos = positive.get_localgrid(0.05, 0.25)
+    local_neg = negative.get_localgrid(0.05, 0.25)
+    assert local_neg.size == 5
+    assert_allclose(np.sort(local_neg.points), np.sort(local_pos.points))
