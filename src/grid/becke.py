@@ -210,11 +210,12 @@ class BeckeWeights:
         indptr, indices = tri.vertex_neighbor_vertices
         points = tri.points
         num_queries = len(queries)
+        num_points = len(points)
 
         # column major since slices along 0-axis will be done often
         mask_indices = []
         mask_indptr = np.zeros(num_queries + 1, dtype=np.intp)
-        nearest_neighbors = np.empty(queries, dtype=np.intp)
+        nearest_neighbors = np.empty(num_queries, dtype=np.intp)
     
         idx = start_idx
         for i, query in enumerate(queries):
@@ -244,7 +245,9 @@ class BeckeWeights:
 
         mask_indices = np.concatenate(mask_indices)
 
-        mask = csr_array(np.ones(len(mask_indices), dtype=bool), mask_indices, mask_indptr)
+        mask = csr_array((np.ones(len(mask_indices), dtype=bool), 
+                         mask_indices, mask_indptr),
+                         shape=(num_queries, num_points))
         return mask.tocsc(), nearest_neighbors
 
     def generate_delaunay_weights(self, points, atcoords, atnums, *, select=None, pt_ind=None):
