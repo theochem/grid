@@ -25,6 +25,7 @@ import warnings
 import numpy as np
 
 from scipy.spatial import Delaunay
+from scipy.sparse import csr_array, csc_array
 
 from grid.utils import get_cov_radii
 
@@ -204,6 +205,48 @@ class BeckeWeights:
         return weights
 
 
+    def voronoi_mask(self, tri: Delaunay, queries: np.ndarray, 
+                     start_idx: int) -> tuple[csc_array, np.ndarray]:
+        indptr, indices = tri.vertex_neighbor_vertices
+        points = tri.points
+        num_queries = len(queries)
+
+        # column major since slices along 0-axis will be done often
+        mask_indices = []
+        mask_indptr = np.zeros(num_queries + 1, dtype=np.intp)
+        nearest_neighbors = np.empty(queries, dtype=np.intp)
+    
+        idx = start_idx
+        for i, query in enumerate(queries):
+            diff = points[idx] - query
+            min_dist_sqr = np.dot(diff, diff)
+
+            while True:    
+                neighbors = indices[indptr[idx]:indptr[idx + 1]]
+                if neighbors.size == 0:
+                    break
+
+                neighbor_diffs = points[neighbors] - query
+                neighbor_dists_sqr = np.einsum('ij,ij->i', neighbor_diffs, neighbor_diffs)
+
+                min_dist = int(np.argmin(neighbor_dists_sqr))
+                if neighbor_dists_sqr[min_dist] > min_dist_sqr:
+                    break
+                
+                min_dist_sqr = neighbor_dists_sqr[min_dist]
+                idx = int(neighbors[min_dist])
+
+            nearest_neighbors[i] = idx
+
+            neighbors = indices[indptr[idx]:indptr[idx + 1]]
+            mask_indices.append(np.concatenate(([idx], neighbors)))
+            mask_indptr[i + 1] = mask_indptr[i] + neighbors.size + 1
+
+        mask_indices = np.concatenate(mask_indices)
+
+        mask = csr_array(np.ones(len(mask_indices), dtype=bool), mask_indices, mask_indptr)
+        return mask.tocsc(), nearest_neighbors
+
     def generate_delaunay_weights(self, points, atcoords, atnums, *, select=None, pt_ind=None):
         r"""Calculate Delaunay integration weights of points for select atom.
 
@@ -232,6 +275,7 @@ class BeckeWeights:
         # |r_A - r| for each points, nucleus pair
         # check ``select``
         num_coords = len(atcoords)
+        num_points = len(points)
         if num_coords < 2:
             raise ValueError('atcoords must have a length of at least 2')
         if select is None:
@@ -247,7 +291,8 @@ class BeckeWeights:
         sectors = max(len(pt_ind) - 1, 1)  # total sectors
         if sectors != len(select):
             raise ValueError("# of select does not equal to # of indices.")
-        weights = np.zeros(len(points))
+        weights = np.zeros(num_points)
+        # possibly take advantage of this being symmetric
         n_p = np.linalg.norm(atcoords[:, None] - points, axis=-1)
         # shape of n_p is (#nucs, #points)
         # |r_A - r| - |r_B - r| for each points with pair(A, B) nucleus
@@ -291,26 +336,40 @@ class BeckeWeights:
         s_ab[np.isnan(s_ab)] = 1
 
         # only use delaunay neighbors for switch_func product for each point and atom
+        # O(num_coords log (num_coords))
         tri = Delaunay(atcoords)
         d_indptr, d_indices = tri.vertex_neighbor_vertices
-        # s_ab is the product of switch_func only for delaunay neighbors and initial vertex
-        # np.diff(d_indptr) will always be non-zero since num_coords >= 2
-        coord_indices = np.repeat(np.arange(num_coords), np.diff(d_indptr))
-        partial_s_ab = np.multiply.reduceat(s_ab[:, coord_indices, d_indices], d_indptr[:-1], axis=1)
-        # include original vertex in each multiplication, original vertex_neighbor_vertices doesn't
-        diag_coords = np.arange(num_coords)
-        s_ab = partial_s_ab * s_ab[:, diag_coords, diag_coords]
-        del partial_s_ab
+        # non_zero_mask is column-major
+        non_zero_mask, nearest_coords = self.voronoi_mask(tri, points, 0)
+
+        cells = np.zeros((num_points, num_coords), dtype=s_ab.dtype, order='F')
+        for cell_j in range(num_coords):
+            start, end = d_indptr[cell_j:cell_j + 2]
+            if start == end:
+                continue
+
+            idx = d_indices[start:end]
+            mask_start, mask_end = non_zero_mask.indptr[cell_j:cell_j + 2]
+            non_zero = non_zero_mask.indices[mask_start:mask_end]
+
+            cells[non_zero, cell_j] = s_ab[non_zero[:, None], cell_j, idx[None, :]].prod(axis=1) 
+        del s_ab
+
+        cell_sums = np.ones(num_points, dtype=cells.dtype)
+        for point, nearest in enumerate(nearest_coords):
+            idx = d_indices[d_indptr[nearest]:d_indptr[nearest + 1]]
+
+            cell_sums[point] = cells[point][idx].sum()
+            cell_sums[point] += cells[point][nearest]
 
         # calculate weight for each point in select
         if sectors == 1:
-            weights += s_ab[:, select[0]] / np.sum(s_ab, axis=-1)
+            weights += cells[:, select[0]] / cell_sums
         else:
             for i in range(sectors):
-                sub_s_ab = s_ab[pt_ind[i] : pt_ind[i + 1]]
-                weights[pt_ind[i] : pt_ind[i + 1]] += sub_s_ab[:, select[i]] / np.sum(
-                    sub_s_ab, axis=-1
-                )
+                sub_cells = cells[pt_ind[i] : pt_ind[i + 1]]
+                sub_cell_sums = cell_sums[pt_ind[i] : pt_ind[i + 1]]
+                weights[pt_ind[i] : pt_ind[i + 1]] += sub_cells[:, select[i]] / sub_cell_sums
         return weights
 
     def compute_atom_weight(self, points, atcoords, atnums, select, cutoff=0.45):
