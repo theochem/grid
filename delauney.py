@@ -13,6 +13,7 @@ class delauney:
         rB_dist = np.linalg.norm(r_B - r, axis=-1)
         atomic_dist = np.linalg.norm(r_A - r_B)
         return (rA_dist - rB_dist) / atomic_dist
+    @staticmethod
     def Del(atcoords):
         """
         - atcoords provides the position of the nuclei as an nparray (N,3)
