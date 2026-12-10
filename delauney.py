@@ -57,9 +57,9 @@ class delauney:
                 C = {}
                 for l in Dk:
                     C[l] = 1.0
-                    for n in l:
+                    for n in D[l]:
                         x = self.eta(r, atcoords[l], atcoords[n])
                         C[l] *= self.ssf(x)
-                W = C[i] / sum(C.values())
+                W[j] = C[i] / sum(C.values())
         return W
 
