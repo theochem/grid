@@ -276,12 +276,19 @@ class TestRTransform(TestCase):
             tf.deriv2(a)
         with self.assertRaises(ValueError):
             tf.deriv3(a)
+        # Single point beyond the pole x = 1 / b must raise
+        tf = HyperbolicRTransform(0.5, 0.05)
         with self.assertRaises(ValueError):
-            tf.inverse(a)
+            tf.transform(np.array([20.0]))
         with self.assertRaises(ValueError):
-            a = np.ones(3)
-            tf = HyperbolicRTransform(0.4, 0.5)
-            tf.transform(a)
+            tf.transform(np.array([30.0]))
+        # Dense grid strictly below the pole x < 1 / b must succeed even when b * (N - 1) >= 1
+        dense_x = np.linspace(0.0, 5.0, 30)
+        r = tf.transform(dense_x)
+        np.testing.assert_allclose(tf.inverse(r), dense_x)
+        assert np.all(np.isfinite(tf.deriv(dense_x)))
+        assert np.all(np.isfinite(tf.deriv2(dense_x)))
+        assert np.all(np.isfinite(tf.deriv3(dense_x)))
         with self.assertRaises(ValueError):
             HyperbolicRTransform(0.2, 0.0)
         with self.assertRaises(ValueError):

@@ -1329,7 +1329,7 @@ class HyperbolicRTransform(BaseTransform):
     .. math::
         r(x) = \frac{a x}{(1 - bx)},
 
-    where :math:`b ( N - 1) \geq 1`\, and :math:`N` is the number of points in x.
+    where :math:`b x < 1`\.
 
     The inverse transformation is given by
 
@@ -1374,12 +1374,12 @@ class HyperbolicRTransform(BaseTransform):
         .. math::
             r_i = \frac{a x_i}{(1 - bx_i)},
 
-        where :math:`b ( N - 1) \geq 1`\, and :math:`N` is the number of points in x.
+        where :math:`b x_i < 1`\.
 
         Parameters
         ----------
         x : ndarray(N,)
-            One-dimensional array in the domain of the transformation :math:`[0,\infty)`\.
+            One-dimensional array in the domain of the transformation :math:`[0, 1/b)`\.
 
         Return
         ------
@@ -1387,8 +1387,8 @@ class HyperbolicRTransform(BaseTransform):
             The transformation of x to the co-domain of the transformation.
 
         """
-        if self._b * (x.size - 1) >= 1.0:
-            raise ValueError("b*(npoint-1) must be smaller than one.")
+        if np.any(self._b * np.asarray(x) >= 1.0):
+            raise ValueError("b * x must be smaller than one.")
         return self._a * x / (1 - self._b * x)
 
     def deriv(self, x: np.ndarray):
@@ -1398,7 +1398,7 @@ class HyperbolicRTransform(BaseTransform):
         Parameters
         ----------
         x : ndarray(N,)
-            One-dimensional array in the domain of the transformation :math:`[0,\infty)`\.
+            One-dimensional array in the domain of the transformation :math:`[0, 1/b)`\.
 
         Return
         ------
@@ -1406,8 +1406,8 @@ class HyperbolicRTransform(BaseTransform):
             First derivative of transformation at x.
 
         """
-        if self._b * (x.size - 1) >= 1.0:
-            raise ValueError("b*(npoint-1) must be smaller than one.")
+        if np.any(self._b * np.asarray(x) >= 1.0):
+            raise ValueError("b * x must be smaller than one.")
         x = 1.0 / (1 - self._b * x)
         return self._a * x * x
 
@@ -1418,7 +1418,7 @@ class HyperbolicRTransform(BaseTransform):
         Parameters
         ----------
         x : ndarray(N,)
-            One-dimensional array in the domain of the transformation :math:`[0,\infty)`\.
+            One-dimensional array in the domain of the transformation :math:`[0, 1/b)`\.
 
         Return
         ------
@@ -1426,8 +1426,8 @@ class HyperbolicRTransform(BaseTransform):
             Second derivative of transformation at x.
 
         """
-        if self._b * (x.size - 1) >= 1.0:
-            raise ValueError("b*(npoint-1) must be smaller than one.")
+        if np.any(self._b * np.asarray(x) >= 1.0):
+            raise ValueError("b * x must be smaller than one.")
         x = 1.0 / (1 - self._b * x)
         return 2.0 * self._a * self._b * x**3
 
@@ -1438,7 +1438,7 @@ class HyperbolicRTransform(BaseTransform):
         Parameters
         ----------
         x : ndarray(N,)
-            One-dimensional array in the domain of the transformation :math:`[0,\infty)`\.
+            One-dimensional array in the domain of the transformation :math:`[0, 1/b)`\.
 
         Return
         ------
@@ -1446,8 +1446,8 @@ class HyperbolicRTransform(BaseTransform):
             Third derivative of transformation at x.
 
         """
-        if self._b * (x.size - 1) >= 1.0:
-            raise ValueError("b*(npoint-1) must be smaller than one.")
+        if np.any(self._b * np.asarray(x) >= 1.0):
+            raise ValueError("b * x must be smaller than one.")
         x = 1.0 / (1 - self._b * x)
         return 6.0 * self._a * self._b * self._b * x**4
 
@@ -1469,8 +1469,6 @@ class HyperbolicRTransform(BaseTransform):
             Inverse transformation at r.
 
         """
-        if self._b * (r.size - 1) >= 1.0:
-            raise ValueError("b*(npoint-1) must be smaller than one.")
         return r / (self._a + self._b * r)
 
 
