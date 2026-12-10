@@ -74,14 +74,15 @@ class delauney:
         -Function will return the array W in shape of (N,)
             ex: W = [w0,w1,w2] - provides the weight for each grid point
         """
-        D = self.Del(atcoords) #replace parameters with whatever is necessary
-        k_vals = self.kap(atcoords, points)
+        D = self.Del(atcoords)
         W = np.zeros(len(points))
         for i in range(len(atcoords)):
+            #reset k
+            k = i
             for j in range(indices[i], indices[i+1]):
                 ##line 16
                 r = points[j] # coordinates of grid point j
-                k = k_vals[j] # nearest nucleus to point
+                k = self.kap(r, k, atcoords, D) # nearest nucleus to point
                 Dk = [k] + list(D[k]) # nearest nucleus and delauney neighbors
                 """if i is either nearest neighbor or delauney neighbor
                     for l in k and it's neighbors
