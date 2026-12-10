@@ -6,6 +6,12 @@ class delauney:
     def __call__(self, points, atcoords, atnums, indices):
         return self.computeWeights(points, atcoords, atnums, indices)
     @staticmethod
+    def ssf(x,u = 8):
+        ### u can be changed
+        x = np.clip(x, -1.0, 1.0)
+        a = (1.0 + x) ** u
+        b = (1.0 - x) ** u
+        return a / (a + b)
     def eta(r,r_A,r_B):
         # calculate eliptical coordinates
         # |r_A - r| - |r_B - r| for point r with pair(A, B) nucleus
