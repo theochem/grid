@@ -23,7 +23,7 @@
 import warnings
 
 import numpy as np
-from scipy.special import roots_chebyu, roots_genlaguerre
+from scipy.special import expit, roots_chebyu, roots_genlaguerre
 
 from grid.basegrid import OneDGrid
 
@@ -542,9 +542,9 @@ class Simpson(OneDGrid):
 
         """
         if npoints <= 1:
-            raise ValueError("npoints must be greater that one, given {npoints}")
+            raise ValueError(f"npoints must be greater that one, given {npoints}")
         if npoints % 2 == 0:
-            raise ValueError("npoints must be odd, given {npoints}")
+            raise ValueError(f"npoints must be odd, given {npoints}")
         idx = np.arange(npoints)
         points = -1 + (2 * idx / (npoints - 1))
 
@@ -636,7 +636,7 @@ class ClenshawCurtis(OneDGrid):
 
         """
         if npoints <= 1:
-            raise ValueError("npoints must be greater that one, given {npoints}")
+            raise ValueError(f"npoints must be greater that one, given {npoints}")
 
         theta = np.pi * np.arange(npoints) / (npoints - 1)
         theta = theta[::-1]
@@ -694,7 +694,7 @@ class FejerFirst(OneDGrid):
 
         """
         if npoints <= 1:
-            raise ValueError("npoints must be greater that one, given {npoints}")
+            raise ValueError(f"npoints must be greater that one, given {npoints}")
 
         theta = np.pi * (2 * np.arange(npoints) + 1) / (2 * npoints)
         points = np.cos(theta)
@@ -1179,9 +1179,10 @@ class LogExpSinh(OneDGrid):
             raise ValueError(f"npoints must be odd, given {npoints}")
         m = int((npoints - 1) / 2)
         k = np.arange(-m, m + 1)
-        points = np.log(np.exp(np.pi * np.sinh(k * h) / 2) + 1)
-        weights = np.exp(np.pi * np.sinh(k * h) / 2) * np.pi * h * np.cosh(k * h) / 2
-        weights /= np.exp(np.pi * np.sinh(k * h) / 2) + 1
+        t = np.pi * np.sinh(k * h) / 2
+        # log(exp(t) + 1) and exp(t) / (exp(t) + 1), written so that exp(t) cannot overflow
+        points = np.logaddexp(0, t)
+        weights = expit(t) * np.pi * h * np.cosh(k * h) / 2
         super().__init__(points, weights, (0, np.inf))
 
 

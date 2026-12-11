@@ -662,6 +662,19 @@ class TestOneDGrid(TestCase):
         assert_allclose(grid.points, points)
         assert_allclose(grid.weights, weights)
 
+    def test_LogExpSinh_many_points(self):
+        """Test LogExpSinh with points beyond where exp(pi sinh(kh) / 2) overflows."""
+        with pytest.warns(UserWarning, match="Using this quadrature require *"):
+            grid = LogExpSinh(201, 0.1)
+        assert np.all(np.isfinite(grid.points))
+        assert np.all(np.isfinite(grid.weights))
+        # For large t, log(exp(t) + 1) = t and exp(t) / (exp(t) + 1) = 1.
+        t = np.pi * np.sinh(100 * 0.1) / 2
+        assert_allclose(grid.points[-1], t)
+        assert_allclose(grid.weights[-1], np.pi * 0.1 * np.cosh(100 * 0.1) / 2)
+        assert_allclose(grid.integrate(np.exp(-grid.points)), 1.0)
+        assert_allclose(grid.integrate(grid.points**2 * np.exp(-grid.points)), 2.0)
+
     def test_ExpExp(self):
         """Test for ExpExp rule."""
         # Test that Userwarning was raised when using ExpExp
