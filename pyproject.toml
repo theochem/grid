@@ -100,8 +100,3 @@ addopts = "-v"
 write_to = "src/grid/_version.py"
 # version_scheme = "guess-next-dev"
 local_scheme = "node-and-timestamp"
-
-[dependency-groups]
-dev = [
-    "pytest>=9.2.0",
-]
