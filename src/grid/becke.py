@@ -238,7 +238,7 @@ class BeckeWeights:
         return weights
 
 
-    def voronoi_mask(self, tri: Delaunay, queries: np.ndarray, 
+    def _voronoi_mask(self, tri: Delaunay, queries: np.ndarray, 
                      start_idx: int) -> tuple[csc_array, np.ndarray]:
         indptr, indices = tri.vertex_neighbor_vertices
         points = tri.points
@@ -377,7 +377,7 @@ class BeckeWeights:
         s_ab[np.isnan(s_ab)] = 1
 
         # non_zero_mask is column-major
-        non_zero_mask, nearest_coords = self.voronoi_mask(tri, points, 0)
+        non_zero_mask, nearest_coords = self._voronoi_mask(tri, points, 0)
 
         cells = np.zeros((num_points, num_coords), dtype=s_ab.dtype, order='F')
         edge_ids = np.arange(len(d_indices))
@@ -523,6 +523,60 @@ class BeckeWeights:
                     points[ind_start:ind_end], atcoords, atnums, i
                 )
         return weights
+
+    def generate_delaunay_weights_chunked(self, points, atcoords, atnums, indices):
+        r"""Evaluate Delaunay integration weights on the given grid points.
+
+        The units of the points and coordinates should match `radii` attribute.
+
+        Parameters
+        ----------
+        points : np.ndarray(N, 3)
+            Cartesian coordinates of :math:`N` grid points.
+        atcoords : np.ndarray(M, 3)
+            Cartesian coordinates of :math:`M` atoms in molecule.
+        atnums : np.ndarray(M, 3)
+            Atomic number of :math:`M` atoms in molecule.
+        indices : np.ndarray(M+1,)
+            Indices of atomic grid points for each :math:`M` atoms in molecule.
+
+        Returns
+        -------
+        np.ndarray(N,)
+            Delaunay integration weights of :math:`N` grid points.
+
+        """
+        r"""Evaluate integration weights on the given grid points.
+
+        The units of the points and coordinates should match `radii` attribute.
+
+        Parameters
+        ----------
+        points : np.ndarray(N, 3)
+            Cartesian coordinates of :math:`N` grid points.
+        atcoords : np.ndarray(M, 3)
+            Cartesian coordinates of :math:`M` atoms in molecule.
+        atnums : np.ndarray(M, 3)
+            Atomic number of :math:`M` atoms in molecule.
+        indices : np.ndarray(M+1,)
+            Indices of atomic grid points for each :math:`M` atoms in molecule.
+
+        Returns
+        -------
+        np.ndarray(N,)
+            Delaunay integration weights of :math:`N` grid points.
+
+        """
+        # get the Delaunay triangulation
+        tri = Delaunay(atcoords)
+        # Divide the grid points into chunks to limit the memory usage
+        chunk_size = max(1, (10 * len(points)) // len(atcoords)**2)
+        # compute the delaunay weights for each chunk
+        return np.concatenate([
+            self.generate_delaunay_weights(
+                points[start:start + chunk_size], atcoords, atnums, tri,
+                pt_ind=(indices - start).clip(min=0))
+            for start in range(0, len(points), chunk_size)])
 
     def __call__(self, points, atcoords, atnums, indices):
         r"""Evaluate integration weights on the given grid points.
