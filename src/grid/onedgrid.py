@@ -1126,8 +1126,16 @@ class ExpSinh(OneDGrid):
             raise ValueError(f"npoints must be odd, given {npoints}")
         m = int((npoints - 1) / 2)
         k = np.arange(-m, m + 1)
-        points = np.exp(np.pi * np.sinh(k * h) / 2)
-        weights = points * np.pi * h * np.cosh(k * h) / 2
+        with np.errstate(over="ignore"):
+            points = np.exp(np.pi * np.sinh(k * h) / 2)
+            weights = points * np.pi * h * np.cosh(k * h) / 2
+        if not np.all(np.isfinite(weights)):
+            raise ValueError(
+                f"The largest points or weights of ExpSinh({npoints}, h={h}) do not fit in a "
+                "float. Use fewer points or a smaller h, so that m * h stays below about "
+                f"{np.arcsinh(2 * np.log(np.finfo(float).max) / np.pi):.2f}, with "
+                "m = (npoints - 1) / 2."
+            )
         super().__init__(points, weights, (0, np.inf))
 
 
