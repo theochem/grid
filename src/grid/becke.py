@@ -23,6 +23,7 @@
 import warnings
 
 import numpy as np
+import time
 
 from scipy.spatial import Delaunay
 from scipy.sparse import csr_array, csc_array
@@ -85,6 +86,38 @@ class BeckeWeights:
         alpha = u_ab / (u_ab**2 - 1)
         alpha[alpha > cutoff] = cutoff
         alpha[alpha < -cutoff] = -cutoff
+        return alpha
+
+    @staticmethod
+    def _calculate_alpha_for_delaunay_edges(radii, edge_j, edge_k, cutoff=0.45):
+        r"""Calculate parameter alpha to tune the size of the basins.
+
+        .. math::
+            u_{AB} &= \frac{R_A - R_B}{R_A + R_B} \\
+            a_{AB} &= \frac{u_{AB}}{u_{AB}^2 - 1}
+
+        Parameters
+        ----------
+        radii : np.array(N,)
+            Covalent radii of each atoms in the molecule
+        edge_j : np.array
+            List of atoms at the start of Delaunay edges
+        edge_j : np.array
+            List of atoms at the start of Delaunay edges
+        cutoff : float, optional
+            Cutoff need to be smaller than 0.5 to guarantee monotonous
+            transformation.
+
+        Returns
+        -------
+        np.ndarray(N, N)
+            alpha value for each pair of atoms
+        """
+        r_j = radii[edge_j]
+        r_k = radii[edge_k]
+
+        u = (r_j - r_k) / (r_j + r_k)
+        alpha = np.clip(u / (u ** 2 - 1), cutoff, cutoff)
         return alpha
 
     @staticmethod
@@ -231,7 +264,7 @@ class BeckeWeights:
                 neighbor_dists_sqr = np.einsum('ij,ij->i', neighbor_diffs, neighbor_diffs)
 
                 min_dist = int(np.argmin(neighbor_dists_sqr))
-                if neighbor_dists_sqr[min_dist] > min_dist_sqr:
+                if neighbor_dists_sqr[min_dist] >= min_dist_sqr:
                     break
                 
                 min_dist_sqr = neighbor_dists_sqr[min_dist]
@@ -250,7 +283,7 @@ class BeckeWeights:
                          shape=(num_queries, num_points))
         return mask.tocsc(), nearest_neighbors
 
-    def generate_delaunay_weights(self, points, atcoords, atnums, *, select=None, pt_ind=None):
+    def generate_delaunay_weights(self, points, atcoords, atnums, tri, *, select=None, pt_ind=None):
         r"""Calculate Delaunay integration weights of points for select atom.
 
         The units of the points and coordinates should match `radii` attribute.
@@ -263,6 +296,8 @@ class BeckeWeights:
             Cartesian coordinates of :math:`M` atoms in molecule.
         atnums : np.ndarray(M,)
             Atomic number of :math:`M` atoms in molecule.
+        tri : Delaunay
+            Delaunay object describing Delaunay triangulation of atcoords
         select : list or integer, optional
             Index of atom index to calculate Becke weights
         pt_ind : list, optional
@@ -279,8 +314,6 @@ class BeckeWeights:
         # check ``select``
         num_coords = len(atcoords)
         num_points = len(points)
-        if num_coords < 2:
-            raise ValueError('atcoords must have a length of at least 2')
         if select is None:
             select = np.arange(num_coords)
         elif isinstance(select, (np.integer, int)):
@@ -295,21 +328,26 @@ class BeckeWeights:
         if sectors != len(select):
             raise ValueError("# of select does not equal to # of indices.")
         weights = np.zeros(num_points)
+        # only use delaunay neighbors for switch_func product for each point and atom
+        d_indptr, d_indices = tri.vertex_neighbor_vertices
+        
         # possibly take advantage of this being symmetric
         n_p = np.linalg.norm(atcoords[:, None] - points, axis=-1)
         # shape of n_p is (#nucs, #points)
         # |r_A - r| - |r_B - r| for each points with pair(A, B) nucleus
         # (#nucs, None, #points) - (#nucs, #points) -> (#nucs, #nucs, #points)
-        n_n_p = n_p[:, None] - n_p
-        atomic_dist = np.linalg.norm(atcoords[:, None] - atcoords, axis=-1)
+        edge_j = np.repeat(np.arange(num_coords), np.diff(d_indptr))
+        edge_k = d_indices
+        edge_dist = np.linalg.norm(atcoords[edge_j] - atcoords[edge_k], axis=1)
+
         # ignore 0 / 0 runtime warning
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            # mu_p_n_n shape (#points, #uncs, #uncs)
-            # after switching indices, mu_p_n_n[i, j, k] is the elliptical coordinate of point i
-            # relative to coords atcoords[j, k]
-            mu_p_n_n = n_n_p.transpose([2, 0, 1]) / atomic_dist
-        del n_n_p
+            # mu shape (#points, #edges)
+            # after transposing, mu[i, j] is the elliptical coordinate of point i
+            # relative to coords at the ends of the delaunay edge j
+            mu = (n_p[edge_j] - n_p[edge_k]).T / edge_dist
+        del n_p
         # if the radii of an atom is np.nan, use the radii with 1 less atomic number
         specified_radius = [self._radii[num] for num in atnums]
         indices = np.where(np.isnan(specified_radius))[0]
@@ -330,32 +368,27 @@ class BeckeWeights:
                 for num in atnums
             ]
         )
-        alpha = BeckeWeights._calculate_alpha(radii)
-        v_pp = mu_p_n_n + alpha * (1 - mu_p_n_n**2)
-        del mu_p_n_n
+        alpha = BeckeWeights._calculate_alpha_for_delaunay_edges(radii, edge_j, edge_k)
+        v_pp = mu + alpha[None, :] * (1 - mu**2)
+        del mu, alpha
         s_ab = 0.5 * (1 - BeckeWeights._switch_func(v_pp, order=self._order))
         del v_pp
         # convert nan to 1
         s_ab[np.isnan(s_ab)] = 1
 
-        # only use delaunay neighbors for switch_func product for each point and atom
-        # O(num_coords log (num_coords))
-        tri = Delaunay(atcoords)
-        d_indptr, d_indices = tri.vertex_neighbor_vertices
         # non_zero_mask is column-major
         non_zero_mask, nearest_coords = self.voronoi_mask(tri, points, 0)
 
         cells = np.zeros((num_points, num_coords), dtype=s_ab.dtype, order='F')
+        edge_ids = np.arange(len(d_indices))
         for cell_j in range(num_coords):
             start, end = d_indptr[cell_j:cell_j + 2]
-            if start == end:
-                continue
 
-            idx = d_indices[start:end]
+            idx = edge_ids[start:end]
             mask_start, mask_end = non_zero_mask.indptr[cell_j:cell_j + 2]
             non_zero = non_zero_mask.indices[mask_start:mask_end]
 
-            cells[non_zero, cell_j] = s_ab[non_zero[:, None], cell_j, idx[None, :]].prod(axis=1) 
+            cells[non_zero, cell_j] = s_ab[non_zero[:, None], idx[None, :]].prod(axis=1) 
         del s_ab
 
         cell_sums = np.ones(num_points, dtype=cells.dtype)
