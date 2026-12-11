@@ -649,6 +649,16 @@ class TestOneDGrid(TestCase):
         assert_allclose(grid.points, points)
         assert_allclose(grid.weights, weights)
 
+    def test_ExpSinh_overflow(self):
+        """Test that ExpSinh raises an error when its points do not fit in a float."""
+        with pytest.warns(UserWarning, match="Using this quadrature require *"):
+            # m * h = 6 is still fine
+            grid = ExpSinh(13, 1.0)
+        assert np.all(np.isfinite(grid.weights))
+        with self.assertRaises(ValueError):
+            with pytest.warns(UserWarning, match="Using this quadrature require *"):
+                ExpSinh(51, 1.0)
+
     def test_LogExpSinh(self):
         """Test for LogExpSinh rule."""
         with pytest.warns(UserWarning, match="Using this quadrature require *"):
