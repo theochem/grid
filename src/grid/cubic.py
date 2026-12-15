@@ -982,21 +982,21 @@ class UniformGrid(_HyperRectangleGrid):
                 " is a diagonal matrix."
             )
 
-        # Calculate step-size of the cube.
-        step_sizes = np.array([np.linalg.norm(axis) for axis in self.axes])
-        coord = np.array([(point[i] - self.origin[i]) / step_sizes[i] for i in range(self.ndim)])
+        # Calculate signed step-size of the cube along each axis.
+        step_sizes = np.diag(self.axes)
+        coord = (point[: self.ndim] - self.origin) / step_sizes
 
         if which == "origin":
             # Round to smallest integer.
-            coord = np.floor(coord)
+            coord = np.floor(coord).astype(int)
         elif which == "closest":
             # Round to nearest integer.
-            coord = np.rint(coord)
+            coord = np.rint(coord).astype(int)
         else:
             raise ValueError("`which` parameter was not the standard options.")
 
         # Convert indices (i, j, k) into index.
-        index = self.coordinates_to_index(coord)
+        index = int(self.coordinates_to_index(coord))
 
         return index
 
