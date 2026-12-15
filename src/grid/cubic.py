@@ -692,15 +692,17 @@ class UniformGrid(_HyperRectangleGrid):
                 tempitens = np.diag([r, r, r])
                 tempitens -= np.outer(xyz.T, xyz)
                 itensor += atcorenums[i] * tempitens
-            # Eigenvectors define the new axes of the grid with spacing
+            # Eigenvectors (columns of v) define the new grid axes (stored as rows)
             _, v = np.linalg.eigh(itensor)
             # Project the coordinates of atoms centered at the center of mass to the eigenvectors
             new_coordinates = np.dot((atcoords - com), v)
-            axes = spacing * v
+            unit_axes = v.T
+            axes = spacing * unit_axes
         else:
             # Just use the original coordinates
             new_coordinates = atcoords
             # Compute the unit vectors of the cubic grid's coordinate system
+            unit_axes = np.eye(3)
             axes = np.diag([spacing, spacing, spacing])
 
         # maximum and minimum value of x, y and z coordinates/grid.
@@ -709,11 +711,15 @@ class UniformGrid(_HyperRectangleGrid):
         # Compute the required number of points along x, y, and z axis
         shape = (max_coordinate - min_coordinate + 2.0 * extension) / spacing
         # Add one to include the upper-bound as well.
-        shape = np.ceil(shape)
+        shape = np.ceil(shape) + 1
         shape = np.array(shape, int)
-        # Compute origin by taking the center of mass then subtracting the half of the number
-        #    of points in the direction of the axes.
-        origin = com - np.dot((0.5 * shape), axes)
+        # Center the grid around the molecular bounding box so both boundaries meet extension.
+        mid_coordinate = 0.5 * (max_coordinate + min_coordinate)
+        if rotate:
+            box_center = com + np.dot(mid_coordinate, unit_axes)
+        else:
+            box_center = mid_coordinate
+        origin = box_center - np.dot(0.5 * (shape - 1), axes)
         return cls(origin, axes, shape, weight)
 
     @classmethod

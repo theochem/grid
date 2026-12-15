@@ -574,7 +574,9 @@ class TestUniformGrid(TestCase):
         shape = np.array([3, 3, 3], dtype=int)
         uniform = UniformGrid(origin, axes, shape, weight="Alternative")
         volume = 3 * 3 * 3  # Volume of cube.
-        desired_weights = np.ones(uniform.size) * volume * np.prod(shape - 1) / np.prod(shape) ** 2.0
+        desired_weights = (
+            np.ones(uniform.size) * volume * np.prod(shape - 1) / np.prod(shape) ** 2.0
+        )
         assert_allclose(uniform.weights, desired_weights)
 
     def test_integration_with_gaussian_with_cubic_grid(self):
@@ -706,7 +708,6 @@ class TestUniformGrid(TestCase):
 
     def test_uniformgrid_points_h2o(self):
         r"""Test creating uniform cubic grid from molecule against h2o example."""
-        # replace this test with a better one later
         pseudo_numbers = np.array([8.0, 1.0, 1.0, 8.0, 1.0, 1.0])
         coordinates = np.array(
             [
@@ -718,30 +719,23 @@ class TestUniformGrid(TestCase):
                 [-9.31762597e-01, -3.23876982e00, -1.43814244e00],
             ]
         )
+        spacing = 2.0
         grid = UniformGrid.from_molecule(
-            pseudo_numbers, coordinates, spacing=2.0, extension=0.0, rotate=True
+            pseudo_numbers, coordinates, spacing=spacing, extension=0.0, rotate=True
         )
-        expected = np.array(
-            [
-                [-2.31329824e00, -2.00000000e00, 3.82735565e00],
-                [-2.31329824e00, -4.99999997e-09, 3.82735565e00],
-                [-3.19696330e-01, -2.00000000e00, 3.98720381e00],
-                [-3.19696330e-01, -4.99999997e-09, 3.98720381e00],
-                [-2.15345008e00, -2.00000000e00, 1.83375375e00],
-                [-2.15345008e00, -4.99999997e-09, 1.83375375e00],
-                [-1.59848169e-01, -2.00000000e00, 1.99360191e00],
-                [-1.59848169e-01, -4.99999997e-09, 1.99360191e00],
-                [-1.99360191e00, -2.00000000e00, -1.59848162e-01],
-                [-1.99360191e00, -4.99999997e-09, -1.59848162e-01],
-                [-6.77400003e-09, -2.00000000e00, 0.00000000e00],
-                [-6.77400003e-09, -4.99999997e-09, 0.00000000e00],
-                [-1.83375375e00, -2.00000000e00, -2.15345007e00],
-                [-1.83375375e00, -4.99999997e-09, -2.15345007e00],
-                [1.59848155e-01, -2.00000000e00, -1.99360191e00],
-                [1.59848155e-01, -4.99999997e-09, -1.99360191e00],
-            ]
+        unit_axes = grid.axes / spacing
+        assert_allclose(unit_axes @ unit_axes.T, np.eye(3), atol=1e-12)
+        proj = (coordinates - grid.origin) @ unit_axes.T
+        upper = (np.array(grid.shape) - 1) * spacing
+        assert np.all(proj >= -1e-12)
+        assert np.all(proj <= upper + 1e-12)
+        expected_center = 0.5 * (grid.points[0] + grid.points[-1])
+        assert_allclose(0.5 * (proj.min(axis=0) + proj.max(axis=0)), 0.5 * upper, atol=1e-12)
+        assert_allclose(
+            grid.origin + np.dot(0.5 * (np.array(grid.shape) - 1), grid.axes),
+            expected_center,
+            atol=1e-12,
         )
-        assert_allclose(grid.points, expected, rtol=1.0e-7, atol=1.0e-7)
 
     def test_uniformgrid_from_cube(self):
         r"""Test creating uniform cubic grid from cube example."""
@@ -1283,31 +1277,42 @@ class TestUniformGrid(TestCase):
 
     def test_uniformgrid_points_without_rotate(self):
         r"""Test creating uniform cubic grid from simple constructed molecule."""
-        # replace this test with a better one later
         pseudo_numbers = np.array([1.0, 1.0])
         coordinates = np.array([[1.0, 0.0, 0.0], [-1.0, 0.0, 0.0]])
         grid = UniformGrid.from_molecule(
             pseudo_numbers, coordinates, spacing=1.0, extension=1.0, rotate=False
         )
-        # Shape should be (4, 2, 2)
-        expected = np.array(
-            [
-                [-2, -1, -1],
-                [-2, -1, 0],
-                [-2, 0, -1],
-                [-2, 0, 0],
-                [-1, -1, -1],
-                [-1, -1, 0],
-                [-1, 0, -1],
-                [-1, 0, 0],
-                [0, -1, -1],
-                [0, -1, 0],
-                [0, 0, -1],
-                [0, 0, 0],
-                [1, -1, -1],
-                [1, -1, 0],
-                [1, 0, -1],
-                [1, 0, 0],
-            ]
+        assert_equal(grid.shape, [5, 3, 3])
+        expected = (
+            np.array(
+                np.meshgrid(
+                    [-2.0, -1.0, 0.0, 1.0, 2.0], [-1.0, 0.0, 1.0], [-1.0, 0.0, 1.0], indexing="ij"
+                )
+            )
+            .reshape(3, -1)
+            .T
         )
         assert_allclose(grid.points, expected, rtol=1.0e-7, atol=1.0e-7)
+
+    def test_uniformgrid_from_molecule_contains_atoms_with_extension(self):
+        r"""Test that from_molecule covers all atoms with at least extension margin."""
+        # Asymmetric nuclear charges shift center of mass far from bounding-box center.
+        nums = np.array([1.0, 53.0])
+        xyz = np.array([[0.0, 0.0, 0.0], [8.0, 0.0, 0.0]])
+        grid = UniformGrid.from_molecule(nums, xyz, spacing=0.5, extension=2.0, rotate=False)
+        assert np.all(grid.points.min(axis=0) <= xyz.min(axis=0) - 2.0 + 1e-12)
+        assert np.all(grid.points.max(axis=0) >= xyz.max(axis=0) + 2.0 - 1e-12)
+
+        # Rotated grid with uneven charges must project atom bounds onto row axes cleanly.
+        nums_rot = np.array([1.0, 3.0, 8.0])
+        xyz_rot = np.array([[0.0, 0.0, 0.0], [2.0, 1.0, 0.5], [4.0, 3.0, 2.0]])
+        spacing = 0.5
+        extension = 2.0
+        grid_rot = UniformGrid.from_molecule(
+            nums_rot, xyz_rot, spacing=spacing, extension=extension, rotate=True
+        )
+        unit_axes = grid_rot.axes / spacing
+        rel = (xyz_rot - grid_rot.origin) @ unit_axes.T
+        upper = (np.array(grid_rot.shape) - 1) * spacing
+        assert np.all(rel >= extension - 1e-12)
+        assert np.all(upper - rel >= extension - 1e-12)
