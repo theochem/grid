@@ -520,6 +520,20 @@ class TestMolGrid(TestCase):
             assert isinstance(atgrid, LocalGrid)
             assert_allclose(atgrid.center, mg._atcoords[i])
 
+    def test_molgrid_getitem_negative_index(self):
+        """Test that negative indices select the same atom with and without stored grids."""
+        atnums = np.array([1, 8])
+        atcoords = np.array([[0.0, 0.0, -1.0], [0.0, 0.0, 1.0]])
+        for store in [True, False]:
+            mg = MolGrid.from_preset(atnums, atcoords, "coarse", store=store)
+            for negative, positive in [(-1, 1), (-2, 0), (np.int64(-1), 1)]:
+                assert_allclose(mg[negative].center, atcoords[positive])
+                assert_allclose(mg[negative].points, mg[positive].points)
+                assert_allclose(mg[negative].weights, mg[positive].weights)
+            for index in [2, -3]:
+                with pytest.raises(IndexError):
+                    mg[index]
+
     def test_molgrid_attrs(self):
         """Test MolGrid attributes."""
         # numbers = np.array([6, 8], int)

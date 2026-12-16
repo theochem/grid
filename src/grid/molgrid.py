@@ -602,6 +602,8 @@ class MolGrid(Grid):
             AtomGrid of desired atom with aim weights integrated
         """
         if self._atgrids is None:
+            # resolve negative indices, since self._indices has one more entry than atoms
+            index = range(len(self._atcoords))[index]
             s_ind = self._indices[index]
             f_ind = self._indices[index + 1]
             return LocalGrid(
