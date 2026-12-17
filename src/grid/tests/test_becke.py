@@ -126,6 +126,26 @@ class TestBecke(TestCase):
         weights_compute2 = becke.compute_weights(points, centers, nums, select=1)
         assert_allclose(weights_ref2, weights_compute2)
 
+        # non-sequential and single-sector select with pt_ind
+        for sel, ind in [([2, 0], [0, 20, 50]), ([1, 0], [0, 15, 50]), ([1], [10, 35])]:
+            ref = becke.generate_weights(points, centers, nums, select=sel, pt_ind=ind)
+            got = becke.compute_weights(points, centers, nums, select=sel, pt_ind=ind)
+            assert_allclose(ref, got)
+            if len(ind) == 2:
+                assert_allclose(got[: ind[0]], 0.0)
+                assert_allclose(got[ind[1] :], 0.0)
+
+    def test_compute_atom_weight_cutoff(self):
+        """Test that compute_atom_weight forwards the cutoff parameter."""
+        pts = np.array([[0.0, 0.0, 0.0], [0.5, 0.2, -0.1], [1.5, -0.3, 0.4]])
+        nums = np.array([1, 3])
+        centers = np.array([[0.0, 0.0, 0.0], [2.0, 0.0, 0.0]])
+        # Radii 0.5 and 5.0 produce u_ab = -9/11, so |alpha| > 0.45 is clamped differently at 0.1
+        becke = BeckeWeights({1: 0.5, 3: 5.0}, order=3)
+        w_default = becke.compute_atom_weight(pts, centers, nums, select=0, cutoff=0.45)
+        w_tight = becke.compute_atom_weight(pts, centers, nums, select=0, cutoff=0.1)
+        assert not np.allclose(w_default, w_tight)
+
     def test_noble_gas_radius(self):
         """Test np.nan value to be handled properly."""
         noble_list = [2, 10, 18, 36, 54, 85, 86]

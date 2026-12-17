@@ -191,7 +191,7 @@ class BeckeWeights:
         # product up A_B, A_C, A_D ... along rows
         s_ab = np.prod(s_ab, axis=-1)
         # calculate weight for each point in select
-        if sectors == 1:
+        if len(pt_ind) == 0:
             weights += s_ab[:, select[0]] / np.sum(s_ab, axis=-1)
         else:
             for i in range(sectors):
@@ -257,7 +257,7 @@ class BeckeWeights:
                 for num in atnums
             ]
         )
-        alpha = BeckeWeights._calculate_alpha(radii)
+        alpha = BeckeWeights._calculate_alpha(radii, cutoff=cutoff)
         v_pp = mu_p_n_n + alpha * (1 - mu_p_n_n**2)
         del mu_p_n_n
         s_ab = 0.5 * (1 - BeckeWeights._switch_func(v_pp, order=self._order))
@@ -305,15 +305,15 @@ class BeckeWeights:
         if sectors != len(select):
             raise ValueError("# of select does not equal to # of indices.")
         weights = np.zeros(len(points))
-        # only weight for one atom
-        if sectors == 1:
+        # only weight for one atom when no sector boundaries are given
+        if len(pt_ind) == 0:
             weights += self.compute_atom_weight(points, atcoords, atnums, select[0])
         else:
-            for i in select:
-                ind_start = pt_ind[i]
-                ind_end = pt_ind[i + 1]
+            for sector_idx, atom_idx in enumerate(select):
+                ind_start = pt_ind[sector_idx]
+                ind_end = pt_ind[sector_idx + 1]
                 weights[ind_start:ind_end] += self.compute_atom_weight(
-                    points[ind_start:ind_end], atcoords, atnums, i
+                    points[ind_start:ind_end], atcoords, atnums, atom_idx
                 )
         return weights
 
