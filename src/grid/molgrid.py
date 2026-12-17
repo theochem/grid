@@ -158,6 +158,9 @@ class MolGrid(Grid):
         r"""
         Save molecular grid attributes as a npz file.
 
+        The attributes of the atomic grids are only saved if the atomic grids are stored,
+        i.e. `store=True`\.
+
         Parameters
         ----------
         filename: str
@@ -173,7 +176,7 @@ class MolGrid(Grid):
             "indices": self.indices,
         }
         # Save each attribute of the atomic grid.
-        for i, atomgrid in enumerate(self.atgrids):
+        for i, atomgrid in enumerate(self.atgrids or []):
             dict_save["atgrid_" + str(i) + "_points"] = atomgrid.points
             dict_save["atgrid_" + str(i) + "_weights"] = atomgrid.weights
             dict_save["atgrid_" + str(i) + "_center"] = atomgrid.center

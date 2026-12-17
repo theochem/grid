@@ -888,6 +888,21 @@ class TestMolGrid(TestCase):
         assert_allclose(moments, expected, rtol=1e-4, atol=1e-6)
 
 
+@pytest.mark.parametrize("store", [True, False])
+def test_molgrid_save(tmp_path, store):
+    """Test saving a molecular grid with and without stored atomic grids."""
+    rgrid = LinearFiniteRTransform(0.0, 5.0).transform_1d_grid(Trapezoidal(10))
+    atg = AtomGrid(rgrid, degrees=[5])
+    mg = MolGrid(np.array([1]), [atg], BeckeWeights(), store=store)
+    filename = tmp_path / "molgrid.npz"
+    mg.save(filename)
+    with np.load(filename) as data:
+        assert_allclose(data["points"], mg.points)
+        assert_allclose(data["weights"], mg.weights)
+        assert_allclose(data["atweights"], mg.atweights)
+        assert ("atgrid_0_points" in data.files) == store
+
+
 def test_interpolation_with_gaussian_center():
     """Test if get_multipole works with a specific center."""
     coordinates = np.array([[0.0, 0.0, -1.5], [0.0, 0.0, 1.5]])
