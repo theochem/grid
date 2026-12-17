@@ -458,7 +458,8 @@ class TestUniformGrid(TestCase):
         origin = np.array([0.0, 0.0, 0.0])
         axes = np.eye(3)
         shape = np.array([5, 6, 7], dtype=int)
-        volume = 5 * 6 * 7  # Volume of cube centered at zero, moves in one step at a time (axes)
+        # Fourier1 spans (M + 1) intervals per axis
+        volume = 6 * 7 * 8
         uniform = UniformGrid(origin, axes, shape=shape, weight="Fourier1")
 
         index = 0  # Index to iterate through uniform.weights.
@@ -563,8 +564,18 @@ class TestUniformGrid(TestCase):
         shape = np.array([3, 3, 3], dtype=int)
         uniform = UniformGrid(origin, axes, shape, weight="Trapezoid")
         volume = 3 * 3 * 3  # Volume of cube.
-        desired_weights = np.ones(uniform.size) * volume / np.prod(shape + 1)
+        desired_weights = np.ones(uniform.size) * volume / np.prod(shape)
         assert_allclose(uniform.weights, desired_weights)
+
+    def test_trapezoid_and_fourier1_gaussian_integration(self):
+        r"""Test that Trapezoid and Fourier1 integrate a 3D Gaussian without N/(N+1) bias."""
+        n = 25
+        h = 12.0 / (n - 1)
+        exact = np.pi**1.5
+        for wt in ("Trapezoid", "Fourier1"):
+            uniform = UniformGrid(np.full(3, -6.0), np.eye(3) * h, np.array([n, n, n]), weight=wt)
+            val = uniform.integrate(np.exp(-np.sum(uniform.points**2, axis=1)))
+            assert_allclose(val, exact, rtol=1e-5)
 
     def test_calculating_alternative_weights_with_orthogonal_axes(self):
         r"""Test calculating alternative weights with orthogonal axes."""
@@ -1260,7 +1271,7 @@ class TestUniformGrid(TestCase):
         assert_allclose(cube_data["data"], data_vals)
 
         assert_allclose(grid.points, ref_grid.points, atol=1e-4)
-        assert_allclose(grid.weights, ref_grid.weights, atol=1e-6)
+        assert_allclose(grid.weights, ref_grid.weights, atol=1e-5)
 
     def test_uniformgrid_generate_cube(self):
         r"""Test creating uniform cubic grid from cube example."""

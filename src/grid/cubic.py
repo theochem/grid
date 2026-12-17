@@ -500,8 +500,8 @@ class UniformGrid(_HyperRectangleGrid):
 
                  .. math::
                     \begin{align*}
-                        w_{ij} &= \frac{V}{(M_x + 1) \cdot (M_y + 1)}  \tag{Two-Dimensions} \\
-                        w_{ijk} &= \frac{V}{(M_x + 1) \cdot (M_y + 1) \cdot (M_z + 1)}
+                        w_{ij} &= \frac{V}{M_x \cdot M_y}  \tag{Two-Dimensions} \\
+                        w_{ijk} &= \frac{V}{M_x \cdot M_y \cdot M_z}
                         \tag{Three-Dimensions}
                     \end{align*}
 
@@ -643,7 +643,7 @@ class UniformGrid(_HyperRectangleGrid):
                 Equivalent to rectangle rule with the assumption function is zero on the boundaries.
 
                  .. math::
-                    w_{ijk} = \frac{V}{(M_x + 1) \cdot (M_y + 1) \cdot (M_z + 1)}
+                    w_{ijk} = \frac{V}{M_x \cdot M_y \cdot M_z}
 
             Fourier1 :
                 Assumes function can be expanded in a Fourier series, and then use Gaussian
@@ -871,12 +871,13 @@ class UniformGrid(_HyperRectangleGrid):
             return weights
         elif weight == "Trapezoid":
             volume = self._calculate_volume(shape)
-            numpnt = np.prod(shape + 1.0)
+            numpnt = 1.0 * np.prod(shape)
             weights = np.full(np.prod(shape), volume / numpnt)
             return weights
         elif weight == "Fourier1":
             dim = len(shape)  # Dimension of the grid.
-            volume = self._calculate_volume(shape)
+            # Fourier1 maps [0, 1] with x_i = i / (N + 1), spanning (N + 1) intervals per axis.
+            volume = self._calculate_volume(shape + 1)
             # “Gaussian” quadrature rule for Fourier series.
             numpnt = np.prod(shape + 1.0)
             weight = np.ones(shape) * (2**dim * volume / numpnt)
