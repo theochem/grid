@@ -665,6 +665,15 @@ class TestUniformGrid(TestCase):
         assert index == 0
         index = uniform.closest_point(pt, "closest")
         assert index == 13
+        assert isinstance(index, int)
+        assert_allclose(uniform.points[index], np.array([1.0, 1.0, 1.0]))
+
+        # Test negative diagonal axes
+        neg_uniform = UniformGrid(np.array([1.0, 1.0, 1.0]), -0.5 * np.eye(3), shape)
+        neg_index = neg_uniform.closest_point(np.array([0.45, 0.45, 0.45]), "closest")
+        assert isinstance(neg_index, int)
+        assert neg_index == 13
+        assert_allclose(neg_uniform.points[neg_index], np.array([0.5, 0.5, 0.5]))
 
         # Test raises error
         with self.assertRaises(ValueError):
