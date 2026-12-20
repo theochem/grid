@@ -23,11 +23,10 @@ from unittest import TestCase
 
 import numpy as np
 from importlib.resources import files
-from numpy.testing import assert_allclose, assert_equal
+from numpy.testing import assert_allclose
 
 from grid.cubic import Tensor1DGrids, UniformGrid, _HyperRectangleGrid
 from grid.onedgrid import GaussLaguerre, MidPoint
-from grid.utils import ANGSTROM_TO_BOHR
 
 
 class TestHyperRectangleGrid(TestCase):
