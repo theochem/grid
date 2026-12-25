@@ -138,7 +138,15 @@ def _solve_poisson_ivp_atomgrid(
                 # taking the derivative wrt to r gives the bound for the derivative at large r.
                 ivp = [boundary / r_max, -boundary / r_max**2.0]
             else:
-                ivp = [0.0, 0.0]
+                # For large r, g_lm(r) = 4 pi q_lm / ((2l + 1) r^(l + 1)), where
+                # q_lm = \int r^(l + 2) rho_lm(r) dr is the (l, m) multipole moment of f.
+                # Starting from zero would leave this term out of the solution.
+                rpts = atomgrid.rgrid.points
+                q_lm = atomgrid.rgrid.integrate(
+                    rpts ** (l_deg + 2) * radial_components[i_spline](rpts)
+                )
+                g_max = 4.0 * np.pi * q_lm / ((2 * l_deg + 1) * r_max ** (l_deg + 1))
+                ivp = [g_max, -(l_deg + 1) * g_max / r_max]
 
             # Solve ode
             u_lm = solve_ode_ivp(
