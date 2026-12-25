@@ -18,6 +18,7 @@
 # along with this program; if not, see <http://www.gnu.org/licenses/>
 # --
 """Poisson test module."""
+
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose
@@ -392,3 +393,20 @@ def test_poisson_ivp_on_unit_charge_distribution(centers):
     actual = potential(random_pts)
     desired = poisson_solution_to_charge_distribution(random_pts, centers=centers)
     assert_allclose(actual, desired, atol=1e-2)
+
+
+def test_poisson_ivp_on_charge_away_from_the_grid_center():
+    r"""Test poisson ivp with a charge away from the atomic grid center, so l > 0 terms matter."""
+    btf = BeckeRTransform(1e-4, 1.5)
+    radial = btf.transform_1d_grid(GaussLegendre(80))
+    atgrid = AtomGrid(radial, degrees=[7])
+    centers = np.array([[0.0, 0.0, 0.3]])
+    potential = solve_poisson_ivp(
+        atgrid,
+        charge_distribution(atgrid.points, alpha=1.5, centers=centers),
+        InverseRTransform(btf),
+        r_interval=(1000.0, 1e-3),
+    )
+    pts = np.random.default_rng(42).normal(size=(50, 3)) * 1.5
+    desired = poisson_solution_to_charge_distribution(pts, alpha=1.5, centers=centers)
+    assert_allclose(potential(pts), desired, atol=1e-3)
