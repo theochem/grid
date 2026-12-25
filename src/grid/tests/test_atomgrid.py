@@ -46,7 +46,7 @@ from grid.utils import generate_real_spherical_harmonics
 
 
 def test_get_rgrid_size():
-    """Test to obtain number of radial poitns for pruned atomic grids"""
+    """Test to obtain number of radial points for pruned atomic grids"""
     n_rad = _get_rgrid_size("sg_0", atnums=list(range(1, 18)))
     assert n_rad == [23, 23, 23, 23, 25, 23, 23, 23, 23, 23, 26, 26, 26, 26, 26, 26, 26]
     n_rad = _get_rgrid_size("sg_1", atnums=[4, 8, 16, 28, 35, 40, 75])
@@ -183,7 +183,7 @@ class TestAtomGrid:
         )
 
     def test_from_pruned_with_degs_and_size(self):
-        """Test different initilize method."""
+        """Test different initialization methods."""
         radial_pts = np.arange(0.1, 1.1, 0.1)
         radial_wts = np.ones(10) * 0.1
         rgrid = OneDGrid(radial_pts, radial_wts)
@@ -244,7 +244,7 @@ class TestAtomGrid:
         rad_grid = OneDGrid(rad_pts, rad_wts)
         degs = np.array([2, 5, 7])
         # origin center
-        # randome center
+        # random center
         pts, wts, _ind, _ = AtomGrid._generate_atomic_grid(rad_grid, degs)
         ref_pts, ref_wts, _ref_ind, _ = AtomGrid._generate_atomic_grid(rad_grid, degs)
         # diff grid points diff by center and same weights

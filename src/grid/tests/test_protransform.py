@@ -689,7 +689,7 @@ class TestInterpolation:
         def func(pts, alpha=2.0):
             return np.exp(-alpha * np.linalg.norm(pts - param.gauss_centers[0], axis=1) ** 2.0)
 
-        # Test over a grid. Pytest isn't used for effiency reasons.
+        # Test over a grid. Pytest isn't used for efficiency reasons.
         # TODO: the grid points need to be close to center to achieve good accuracy.
         real_grid = np.vstack(
             (
@@ -755,7 +755,7 @@ class TestInterpolation:
                 ]
             ).T
 
-        # Test over a grid. Pytest isn't used for effiency reasons.
+        # Test over a grid. Pytest isn't used for efficiency reasons.
         grid = np.vstack(
             (
                 np.random.uniform(1.0, 1.5, (100,)).T,
@@ -775,7 +775,7 @@ class TestIntegration:
     r"""
     Only one integration test as of this moment.
 
-    Choose to make it, it's own seperate class since many choices of oned grid is possible.
+    Choose to make it, its own separate class since many choices of oned grid is possible.
 
     """
 

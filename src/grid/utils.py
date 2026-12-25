@@ -773,7 +773,7 @@ def generate_derivative_real_spherical_harmonics(l_max: int, theta: np.ndarray, 
 
             # Take derivative wrt to theta :
             # for complex spherical harmonic it is   i m Y^m_l,
-            # Note ie^(i |m| x) = -sin(|m| x) + i cos(|m| x), then take real/imaginery component.
+            # Note ie^(i |m| x) = -sin(|m| x) + i cos(|m| x), then take real/imaginary component.
             # hence why the negative is in (-m).
             # index_m maps m to index where (l, m)  is located in `sph_harm_degree`\.
             def index_m(m):
