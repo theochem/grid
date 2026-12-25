@@ -196,7 +196,7 @@ class MolGrid(Grid):
 
         A cubic spline is used to interpolate the radial functions :math:`\sum_i \rho^A_{ilm}(r)`
         based on the atomic grid centered at :math:`A`\.
-        This is then multipled by the corresponding spherical harmonics at all
+        This is then multiplied by the corresponding spherical harmonics at all
         :math:`(\theta_j, \phi_j)` angles and summed to obtain approximation to :math:`f_A`\. This
         is then further summed over all centers to get :math:`f`\.
 
@@ -291,7 +291,7 @@ class MolGrid(Grid):
         rotate: int = 37,
         store: bool = False,
     ):
-        """Construct molecular grid wih preset parameters.
+        """Construct molecular grid with preset parameters.
 
         Parameters
         ----------

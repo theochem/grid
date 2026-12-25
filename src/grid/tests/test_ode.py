@@ -444,7 +444,7 @@ def test_transform_coeff_with_x_and_r():
 def test_transformation_of_ode_with_identity_transform():
     """Test transformation of ODE with identity transform."""
     # Checks that the identity transform x -> x results in the same answer.
-    # Obtain identity trasnform and derivatives.
+    # Obtain identity transform and derivatives.
     itf = IdentityRTransform()
     inv_tf = InverseRTransform(itf)
     derivs_fun = [inv_tf.deriv, inv_tf.deriv2, inv_tf.deriv3]

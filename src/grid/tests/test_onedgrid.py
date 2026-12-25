@@ -70,7 +70,7 @@ class TestOneDGrid(TestCase):
         ...
 
     def test_gausslaguerre(self):
-        """Test Guass Laguerre polynomial grid."""
+        """Test Gauss Laguerre polynomial grid."""
         points, weights = np.polynomial.laguerre.laggauss(10)
         weights = weights * np.exp(points) * np.power(points, 0)
         grid = GaussLaguerre(10)
@@ -78,14 +78,14 @@ class TestOneDGrid(TestCase):
         assert_allclose(grid.weights, weights)
 
     def test_gausslegendre(self):
-        """Test Guass Legendre polynomial grid."""
+        """Test Gauss Legendre polynomial grid."""
         points, weights = roots_legendre(10)
         grid = GaussLegendre(10)
         assert_allclose(grid.points, points)
         assert_allclose(grid.weights, weights)
 
     def test_gausschebyshev(self):
-        """Test Guass Chebyshev polynomial grid."""
+        """Test Gauss Chebyshev polynomial grid."""
         points, weights = np.polynomial.chebyshev.chebgauss(10)
         weights = weights * np.sqrt(1 - np.power(points, 2))
         grid = GaussChebyshev(10)
