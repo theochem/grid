@@ -380,6 +380,35 @@ def test_solve_ode_ivp_against_analytic_example(fx, coeffs, ivp, solutions):
     assert_allclose(res(rand_pts), solutions(rand_pts), atol=1e-5)
 
 
+@pytest.mark.parametrize("transform", [None, IdentityRTransform()])
+def test_solve_ode_bvp_does_not_modify_array_returned_by_fx(transform):
+    """Test y`` - y = x, where fx returns its own input, i.e. the mesh of the solver."""
+    x = np.linspace(0, 1, 20)
+    x_copy = x.copy()
+    res = solve_ode_bvp(x, lambda x: x, [-1, 0, 1], [[0, 0, 0.0], [1, 0, 0.0]], transform)
+    assert_allclose(x, x_copy, rtol=0, atol=0)
+    y = res(x_copy) if transform else res(x_copy)[0]
+    assert_allclose(y, np.sinh(x_copy) / np.sinh(1) - x_copy, atol=1e-5)
+
+
+@pytest.mark.parametrize(
+    "dtype, y0, method",
+    [
+        [int, [0.0, 0.0], "DOP853"],
+        [float, [0.0, 1.0j], "DOP853"],
+        # Implicit methods evaluate several y at a single x.
+        [float, [0.0, 0.0], "Radau"],
+    ],
+)
+def test_solve_ode_ivp_with_reused_array_returned_by_fx(dtype, y0, method):
+    """Test y`` - y = 1, where fx returns the same array each time, against analytic solution."""
+    ones = np.ones(1, dtype=dtype)
+    res = solve_ode_ivp((0, 1), lambda _: ones, [-1, 0, 1], y0, method=method)
+    assert ones[0] == 1
+    x = np.linspace(0, 1, 9)
+    assert_allclose(res(x)[0], np.cosh(x) - 1 + y0[1] * np.sinh(x), atol=1e-5)
+
+
 def test_error_raises_for_solve_ode_bvp():
     """Test proper error raises for solve_ode_bvp."""
     x = np.linspace(-0.999, 0.999, 20)
